@@ -4,9 +4,10 @@ import * as Clipboard from 'expo-clipboard'
 import { useQuery } from '@tanstack/react-query'
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
+import { useMobileWallet } from '@wallet-ui/react-native-kit'
 import { Pressable, Text, TextInput, View } from 'react-native'
 
-import { Btn, C, Card, Label, Pill, T } from '@/features/ui/kit'
+import { Badge, Btn, C, Card, Label, Pill, T } from '@/features/ui/kit'
 import { TokenIcon } from '@/features/ui/token-icon'
 import { ellipsify } from '@/features/wallet/util/ellipsify'
 import { getPositions } from './api'
@@ -47,9 +48,9 @@ function TraderRow({ active, address, name, onPress }: { active: boolean; addres
       accessibilityRole="button"
       accessibilityLabel={`${name}: ${desc}`}
       onPress={onPress}
-      style={({ pressed }) => ({ alignItems: 'center', backgroundColor: C.card, borderColor: active ? C.accent : C.border, borderRadius: 16, borderWidth: 1, flexDirection: 'row', gap: 12, minHeight: 64, opacity: pressed ? 0.85 : 1, padding: 12 })}
+      style={({ pressed }) => ({ alignItems: 'center', backgroundColor: C.card, borderColor: active ? C.accent : C.border, borderRadius: 16, borderWidth: 1, flexDirection: 'row', gap: 12, minHeight: 64, opacity: pressed ? 0.85 : 1, padding: 12, transform: [{ scale: pressed ? 0.98 : 1 }] })}
     >
-      <View style={{ alignItems: 'center', flexDirection: 'row', width: 56 }}>
+      <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'center', width: 56 }}>
         {markets.length ? (
           markets.map((m, i) => (
             <View key={m} style={{ marginLeft: i ? -8 : 0 }}>
@@ -63,7 +64,10 @@ function TraderRow({ active, address, name, onPress }: { active: boolean; addres
         )}
       </View>
       <View style={{ flex: 1, gap: 2 }}>
-        <Text style={{ color: C.text, fontSize: 16, fontWeight: '700' }}>{name}</Text>
+        <View style={{ alignItems: 'center', flexDirection: 'row', gap: 8 }}>
+          <Text style={{ color: C.text, fontSize: 16, fontWeight: '700' }}>{name}</Text>
+          {active ? <Badge color={C.accent} icon="eye">WATCHING</Badge> : null}
+        </View>
         <Text numberOfLines={1} style={{ color: C.muted, fontSize: 13 }}>{desc}</Text>
       </View>
       <View style={{ alignItems: 'flex-end' }}>
@@ -79,6 +83,7 @@ export function LiqWatchCard() {
   const router = useRouter()
   const watched = useWatched()
   const selected = useSelected()
+  const { account } = useMobileWallet()
   const value = text.trim()
   const valid = isAddress(value)
 
@@ -138,7 +143,7 @@ export function LiqWatchCard() {
           </Pressable>
         </View>
       ))}
-      {selected ? (
+      {selected && account ? (
         <Btn kind="secondary" onPress={() => $selected.set(null)}>
           Use connected wallet instead
         </Btn>

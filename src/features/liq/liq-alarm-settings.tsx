@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { useMobileWallet } from '@wallet-ui/react-native-kit'
 import * as Notifications from 'expo-notifications'
-import { Switch, Text, View } from 'react-native'
+import { Switch, Text, Vibration, View } from 'react-native'
 import Animated, { FadeInDown } from 'react-native-reanimated'
 import { verifyArm } from './api'
 
@@ -86,6 +86,7 @@ export function LiqAlarmSettings() {
   }
   // One tap does the next missing step: sign (own wallet), allow notifications, then switch on.
   const toggle = async () => {
+    Vibration.vibrate(12)
     try {
       if (on) {
         await alarmOff()
@@ -100,6 +101,7 @@ export function LiqAlarmSettings() {
     }
   }
   const test = async () => {
+    Vibration.vibrate(12)
     if (await needsPermission()) {
       setPendingTest(true)
       return setAsk(true)
@@ -159,11 +161,10 @@ export function LiqAlarmSettings() {
             {armed ? 'Sign again' : 'Arm with wallet'}
           </Btn>
         </Card>
-      ) : owner ? (
-        <Card>
-          <Label>Wallet check</Label>
-          <Text style={T.small}>This is not your wallet, so there is nothing to sign. Alerts still work. Connect your own wallet on Home to arm it.</Text>
-        </Card>
+      ) : owner && !on ? (
+        <Banner color={C.accent} icon="eye-outline">
+          Watch-only mode. Alerts work the same for this address. Connect your own wallet on Home to also arm it.
+        </Banner>
       ) : null}
 
       <Card>

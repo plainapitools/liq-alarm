@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons'
 import { useFocusEffect } from 'expo-router'
 import { useCallback, useEffect, useRef, useState, type ComponentProps, type PropsWithChildren, type ReactNode } from 'react'
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View, type ScrollViewInstance, type StyleProp, type TextStyle, type ViewStyle } from 'react-native'
+import { ActivityIndicator, Image, Pressable, RefreshControl, ScrollView, Text, View, type ScrollViewInstance, type StyleProp, type TextStyle, type ViewStyle } from 'react-native'
 import Animated, { Easing, FadeIn, FadeInDown, FadeOut, LinearTransition, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg'
@@ -15,7 +15,7 @@ export const C = {
   card: '#111823',
   cardHi: '#172131',
   green: '#22C55E',
-  muted: '#8A96A8',
+  muted: '#A9B4C5',
   red: '#EF4444',
   text: '#F2F5F9',
 }
@@ -26,6 +26,8 @@ export const RISK = {
   none: { color: C.muted, label: '' },
 } as const
 type IconName = ComponentProps<typeof Ionicons>['name']
+
+export const NUM = { fontVariant: ['tabular-nums'] } as const
 
 export const T = {
   body: { color: C.text, fontSize: 15, lineHeight: 21 },
@@ -81,11 +83,9 @@ export function Screen({ children, onRefresh, resetKey, sub, title }: PropsWithC
 
 function Logo() {
   return (
-    <Svg height={30} viewBox="0 0 30 30" width={30}>
-      <Rect fill={C.cardHi} height={30} rx={9} width={30} />
-      <Path d="M15 6.5c-3 0-5 2.2-5 5v3.2L8.5 18h13L20 14.7v-3.2c0-2.8-2-5-5-5Z" fill={C.red} />
-      <Circle cx={15} cy={21} fill={C.red} r={1.8} />
-    </Svg>
+    <View style={{ backgroundColor: C.cardHi, borderRadius: 10, height: 34, overflow: 'hidden', width: 34 }}>
+      <Image accessibilityIgnoresInvertColors resizeMode="cover" source={require('../../../assets/images/icon.png')} style={{ height: 34, width: 34 }} />
+    </View>
   )
 }
 
@@ -183,6 +183,7 @@ export function Pill({
         minHeight: 44,
         opacity: pressed ? 0.85 : 1,
         paddingHorizontal: 16,
+        transform: [{ scale: pressed ? 0.97 : 1 }],
       })}
     >
       {icon ? <Ionicons color={active ? C.text : C.accent} name={icon} size={18} /> : null}
@@ -228,7 +229,7 @@ export function CountUp({ decimals = 1, style, suffix = '%', to }: { decimals?: 
     id = requestAnimationFrame(step)
     return () => cancelAnimationFrame(id)
   }, [to])
-  return <Text style={style}>{`${v.toFixed(decimals)}${suffix}`}</Text>
+  return <Text style={[NUM, style]}>{`${v.toFixed(decimals)}${suffix}`}</Text>
 }
 
 export function Segmented({ onChange, options, value }: { onChange: (v: number) => void; options: number[]; value: number }) {
@@ -287,7 +288,7 @@ export function Stat({ color, compact, label, value }: { color?: string; compact
   return (
     <View style={{ backgroundColor: C.bg, borderColor: C.border, borderRadius: 14, borderWidth: 1, flexBasis: compact ? 0 : '47%', flexGrow: 1, gap: 2, padding: compact ? 10 : 12 }}>
       <Text style={T.label}>{label}</Text>
-      <Text adjustsFontSizeToFit minimumFontScale={0.7} numberOfLines={1} style={{ color: color ?? C.text, fontSize: compact ? 16 : 18, fontWeight: '700' }}>
+      <Text adjustsFontSizeToFit minimumFontScale={0.7} numberOfLines={1} style={{ ...NUM, color: color ?? C.text, fontSize: compact ? 16 : 18, fontWeight: '700' }}>
         {value}
       </Text>
     </View>
@@ -298,7 +299,7 @@ export function Row({ k, v }: { k: string; v: string }) {
   return (
     <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' }}>
       <Text style={[T.small, { fontSize: 14, lineHeight: 20 }]}>{k}</Text>
-      <Text style={{ color: C.text, fontSize: 14, fontWeight: '600', lineHeight: 20 }}>{v}</Text>
+      <Text style={{ ...NUM, color: C.text, fontSize: 14, fontWeight: '600', lineHeight: 20 }}>{v}</Text>
     </View>
   )
 }
@@ -354,13 +355,30 @@ export function EmptyState({ children, icon, text, title }: PropsWithChildren<{ 
   )
 }
 
-/** "Updated 12s ago", ticks every second. */
-export function UpdatedAgo({ at }: { at: number }) {
+/** Pulsing green dot = live. */
+export function LiveDot({ color = C.green }: { color?: string }) {
+  const o = useSharedValue(1)
+  useEffect(() => {
+    o.value = withRepeat(withTiming(0.25, { duration: 1000, easing: Easing.inOut(Easing.ease) }), -1, true)
+  }, [o])
+  const st = useAnimatedStyle(() => ({ opacity: o.value }))
+  return <Animated.View style={[{ backgroundColor: color, borderRadius: 4, height: 8, width: 8 }, st]} />
+}
+
+/** "Updated 12s ago", ticks every second. Amber and "Offline" when the last refresh failed. */
+export function UpdatedAgo({ at, busy, stale }: { at: number; busy?: boolean; stale?: boolean }) {
   const [, tick] = useState(0)
   useEffect(() => {
     const i = setInterval(() => tick((n) => n + 1), 1000)
     return () => clearInterval(i)
   }, [])
   const s = Math.max(0, Math.round((Date.now() - at) / 1000))
-  return <Text style={T.small}>{at ? `Updated ${s < 90 ? `${s}s` : `${Math.round(s / 60)} min`} ago` : ''}</Text>
+  const ago = s < 90 ? `${s}s` : `${Math.round(s / 60)} min`
+  const color = stale ? C.amber : C.muted
+  return (
+    <View style={{ alignItems: 'center', flexDirection: 'row', gap: 6 }}>
+      {busy ? <ActivityIndicator color={C.accent} size="small" /> : <LiveDot color={stale ? C.amber : C.green} />}
+      <Text style={[NUM, T.small, { color }]}>{at ? (stale ? `Last data ${ago} ago` : `Updated ${ago} ago`) : ''}</Text>
+    </View>
+  )
 }
