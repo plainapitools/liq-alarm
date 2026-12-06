@@ -7,7 +7,7 @@ import Ionicons from '@expo/vector-icons/Ionicons'
 import { Linking, Pressable, Switch, Text, View } from 'react-native'
 
 import { $settings, useSettings } from '@/features/liq/store'
-import { Badge, Btn, C, Card, Collapsible, Label, Row, Screen, T } from '@/features/ui/kit'
+import { Badge, Btn, C, Card, Collapsible, Label, NUM, Screen, T } from '@/features/ui/kit'
 import { ellipsify } from '@/features/wallet/util/ellipsify'
 import packageJson from '../../../package.json'
 
@@ -24,17 +24,14 @@ export function SettingsFeatureEntry() {
 
   return (
     <Screen title="Settings">
-      <Card style={{ gap: 14 }}>
-        <Label>Wallet</Label>
-        <View style={{ alignItems: 'center', flexDirection: 'row', gap: 12 }}>
-          <View style={{ alignItems: 'center', backgroundColor: C.cardHi, borderRadius: 14, height: 48, justifyContent: 'center', width: 48 }}>
-            <Ionicons color={account ? C.green : C.muted} name="wallet-outline" size={24} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={{ color: C.text, fontSize: 16, fontWeight: '700' }}>{account ? account.label ?? 'Wallet' : 'Not connected'}</Text>
-            <Text style={T.small}>{account ? ellipsify(account.address) : 'Connect to watch your own positions'}</Text>
-          </View>
-        </View>
+      <Label>Wallet</Label>
+      <Card style={{ gap: 14, padding: 16 }}>
+        <ListRow
+          icon="wallet-outline"
+          iconColor={account ? C.green : C.muted}
+          sub={account ? ellipsify(account.address) : 'Connect to watch your own positions'}
+          title={account ? (account.label ?? 'Wallet') : 'Not connected'}
+        />
         {account ? (
           <Btn compact kind="secondary" onPress={() => void disconnect()}>
             Disconnect wallet
@@ -46,30 +43,24 @@ export function SettingsFeatureEntry() {
         )}
       </Card>
 
-      <Card style={{ gap: 14 }}>
-        <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' }}>
-          <Label>Notifications</Label>
-          {perm ? <Badge color={perm === 'granted' ? C.green : C.amber}>{perm === 'granted' ? 'ALLOWED' : perm === 'ask' ? 'NOT ASKED' : 'BLOCKED'}</Badge> : null}
-        </View>
-        <View style={{ alignItems: 'center', flexDirection: 'row', gap: 12 }}>
-          <View style={{ alignItems: 'center', backgroundColor: C.cardHi, borderRadius: 14, height: 48, justifyContent: 'center', width: 48 }}>
-            <Ionicons color={perm === 'granted' ? C.green : C.amber} name={perm === 'granted' ? 'notifications' : 'notifications-off-outline'} size={24} />
-          </View>
-          <Text style={{ color: C.text, flex: 1, fontSize: 15, lineHeight: 21 }}>
-            {perm === 'granted' ? 'Alarm alerts can reach your lock screen.' : 'Switch the alarm on in the Alarm tab and Android will ask.'}
-          </Text>
-        </View>
-        <LinkRow icon="settings-outline" onPress={() => void Linking.openSettings()} text="Open system settings" />
+      <Label>Alerts</Label>
+      <Card style={{ gap: 4, padding: 8 }}>
+        <ListRow
+          icon={perm === 'granted' ? 'notifications' : 'notifications-off-outline'}
+          iconColor={perm === 'granted' ? C.green : C.amber}
+          right={perm ? <Badge color={perm === 'granted' ? C.green : C.amber}>{perm === 'granted' ? 'ALLOWED' : perm === 'ask' ? 'NOT ASKED' : 'BLOCKED'}</Badge> : undefined}
+          sub={perm === 'granted' ? 'Alerts can reach your lock screen' : 'Switch the alarm on and Android will ask'}
+          title="Notifications"
+        />
+        <ListRow icon="settings-outline" onPress={() => void Linking.openSettings()} title="System notification settings" />
       </Card>
 
-      <Card style={{ gap: 12 }}>
-        <Label>About</Label>
-        <Pressable accessibilityHint="Tap 7 times for developer options" onPress={() => setTaps(taps + 1)}>
-          <Row icon="pricetag-outline" k="Version" v={packageJson.version} />
-        </Pressable>
-        <LinkRow icon="logo-github" onPress={() => void Linking.openURL('https://github.com/plainapitools/liq-alarm')} text="Source code on GitHub" />
-        <Text style={T.small}>Watched addresses and alarm settings stay on this phone. Prices by CoinGecko.</Text>
+      <Label>About</Label>
+      <Card style={{ gap: 4, padding: 8 }}>
+        <ListRow icon="pricetag-outline" onPress={() => setTaps(taps + 1)} right={<Text style={{ ...NUM, color: C.muted, fontSize: 14 }}>{packageJson.version}</Text>} title="Version" />
+        <ListRow icon="logo-github" onPress={() => void Linking.openURL('https://github.com/plainapitools/liq-alarm')} title="Source code" />
       </Card>
+      <Text style={[T.small, { paddingHorizontal: 4 }]}>Watched addresses and alarm settings stay on this phone. Prices by CoinGecko.</Text>
 
       {__DEV__ || taps >= 7 ? (
       <Card style={{ gap: 0, paddingVertical: 14 }}>
@@ -95,13 +86,18 @@ export function SettingsFeatureEntry() {
   )
 }
 
-/** Tappable row: icon tile, label, arrow. Used instead of a bare underlined link. */
-function LinkRow({ icon, onPress, text }: { icon: React.ComponentProps<typeof Ionicons>['name']; onPress: () => void; text: string }) {
+/** One row of a grouped list: icon, title, optional second line, optional right side; tappable when onPress is set. */
+function ListRow({ icon, iconColor = C.accent, onPress, right, sub, title }: { icon: React.ComponentProps<typeof Ionicons>['name']; iconColor?: string; onPress?: () => void; right?: React.ReactNode; sub?: string; title: string }) {
   return (
-    <Pressable accessibilityRole="link" onPress={onPress} style={({ pressed }) => ({ alignItems: 'center', backgroundColor: C.cardHi, borderRadius: 14, flexDirection: 'row', gap: 12, minHeight: 52, opacity: pressed ? 0.8 : 1, paddingHorizontal: 14 })}>
-      <Ionicons color={C.accent} name={icon} size={22} />
-      <Text style={{ color: C.text, flex: 1, fontSize: 15, fontWeight: '700' }}>{text}</Text>
-      <Ionicons color={C.muted} name="open-outline" size={18} />
+    <Pressable accessibilityRole={onPress ? 'button' : undefined} disabled={!onPress} onPress={onPress} style={({ pressed }) => ({ alignItems: 'center', backgroundColor: pressed ? C.cardHi : 'transparent', borderRadius: 14, flexDirection: 'row', gap: 12, minHeight: 56, paddingHorizontal: 8 })}>
+      <View style={{ alignItems: 'center', backgroundColor: C.cardHi, borderRadius: 12, height: 40, justifyContent: 'center', width: 40 }}>
+        <Ionicons color={iconColor} name={icon} size={21} />
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text style={{ color: C.text, fontSize: 16, fontWeight: '700' }}>{title}</Text>
+        {sub ? <Text style={T.small}>{sub}</Text> : null}
+      </View>
+      {right ? <View style={{ alignItems: 'center', alignSelf: 'center' }}>{right}</View> : (onPress ? <Ionicons color={C.muted} name="chevron-forward" size={18} /> : null)}
     </Pressable>
   )
 }

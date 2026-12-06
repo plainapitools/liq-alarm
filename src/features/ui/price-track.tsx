@@ -9,10 +9,10 @@ import { px, usd } from '@/features/liq/risk'
 import { C, NUM } from './kit'
 
 const PAD = 14
-const PADC = 40 // chart inset so edge labels have room
+const PADC = 28 // chart inset so edge labels have room
 export const CROWD = '#FFB05C' // other traders' liquidations
-const Y = 110 // track centre
-const H = 164
+const Y = 82 // track centre
+const H = 130
 
 const HELP: [string, string][] = [
   ['dot', 'White dot: the price now. Left is lower, right is higher.'],
@@ -37,8 +37,8 @@ function NowDot({ xl, xm, y }: { xl: number; xm: number; y: number }) {
 
 /**
  * One price axis (low price left, high price right). Every marker is labelled where it sits:
- * "Liq $x" at the red tick, "Now $x" at the dot, "Worst day -x%" at the dashed line (a red "Past liq" chip if it crosses
- * the tick), "$x liq" over the two biggest crowd bars (other traders liquidated at that price).
+ * "Liq $x" at the red tick, "Now $x" at the dot, "Worst day -x%" at the dashed line (red and "past liq" if it crosses
+ * the tick), "$x liq" (one line) over the two biggest crowd bars (other traders liquidated at that price).
  */
 export function PriceTrack({ levels, p, worst24 }: { color?: string; levels: CrowdLevel[]; p: Position; worst24: number | null }) {
   const [w, setW] = useState(0)
@@ -68,15 +68,15 @@ export function PriceTrack({ levels, p, worst24 }: { color?: string; levels: Cro
   }
   const maxUsd = Math.max(1, ...bars.map((b) => b.usd))
   const tops = [...bars].sort((a, b) => b.usd - a.usd).slice(0, 2).sort((a, b) => a.x - b.x)
-  const barH = (u: number) => 10 + 22 * Math.sqrt(u / maxUsd)
-  const textW = (t: string, size: number) => t.length * size * 0.5
+  const barH = (u: number) => 8 + 16 * Math.sqrt(u / maxUsd)
+  const textW = (t: string, size: number) => t.length * size * 0.6 // bold digits are wide: err on the long side
 
-  // crowd labels: pick the first spot (centred, then right of the bar, then left) that stays inside the chart,
-  // misses the dashed line and misses the other label; if none fits, skip the label
+  // crowd labels: ONE line ("$1.2M liq") right above the bar; first spot (centred, right, left) that stays inside the chart,
+  // misses the dashed line and the other label; if none fits, skip it
   const taken: [number, number][] = end != null ? [[xe - 6, xe + 6]] : []
   const crowd = tops.flatMap((b) => {
     const text = `${usd(b.usd)} liq`
-    const lw = Math.max(textW(text, 13) + 6, textW(px(b.price), 11))
+    const lw = textW(text, 12)
     const spots: [number, 'middle' | 'start' | 'end'][] = [
       [b.x - lw / 2, 'middle'],
       [b.x - 4, 'start'],
@@ -94,8 +94,8 @@ export function PriceTrack({ levels, p, worst24 }: { color?: string; levels: Cro
   // price labels under the rail, each centred on its marker; if they would touch, push them apart; clamp to the edges
   const liqText = `Liq ${px(p.liqPrice)}`
   const nowText = `Now ${px(p.markPrice)}`
-  const lwL = textW(liqText, 15) / 2 + 2
-  const lwN = textW(nowText, 15) / 2 + 2
+  const lwL = textW(liqText, 14) / 2 + 2
+  const lwN = textW(nowText, 14) / 2 + 2
   const clamp = (v: number, half: number) => Math.min(w - half, Math.max(half, v))
   let cl = clamp(xl, lwL)
   let cn = clamp(xm, lwN)
@@ -110,11 +110,13 @@ export function PriceTrack({ levels, p, worst24 }: { color?: string; levels: Cro
       cn = clamp(Math.min(cn, cl - lwL - gap - lwN), lwN)
     }
   }
-  const worstText = `Worst day ${long ? '-' : '+'}${worst24?.toFixed(1)}%`
-  const worstRight = xe < w / 2 // label runs to the right of the line when the line is on the left half
-  const chipW = 62
+  // worst-day label: one line above the dashed line, on whichever side has room; red when it passes the liq tick
+  const worstText = `Worst day ${long ? '-' : '+'}${worst24?.toFixed(1)}%${past ? ' · past liq' : ''}`
+  const worstW = textW(worstText, 13)
+  const fitsR = xe + 8 + worstW <= w - 2
+  const fitsL = xe - 8 - worstW >= 2
+  const worstRight = xe < w / 2 ? fitsR || !fitsL : !fitsL && fitsR
   const wx = worstRight ? xe + 8 : xe - 8
-  const chipX = worstRight ? wx + textW(worstText, 13) + 8 : wx - textW(worstText, 13) - 8 - chipW
 
   return (
     <View>
@@ -132,41 +134,25 @@ export function PriceTrack({ levels, p, worst24 }: { color?: string; levels: Cro
             {bars.map((b) => (
               <Rect fill={CROWD} fillOpacity={0.95} height={barH(b.usd)} key={b.x} rx={3} width={6} x={b.x - 3} y={Y - 8 - barH(b.usd)} />
             ))}
-            {crowd.map(({ anchor, b, text, tx }) => {
-              const top = Y - 8 - barH(b.usd)
-              return (
-                <G key={`t${b.x}`}>
-                  <SvgText fill={CROWD} fontSize={13} fontWeight="800" textAnchor={anchor} x={tx} y={top - 19}>
-                    {text}
-                  </SvgText>
-                  <SvgText fill="#FFD2A1" fontSize={11} textAnchor={anchor} x={tx} y={top - 6}>
-                    {px(b.price)}
-                  </SvgText>
-                </G>
-              )
-            })}
+            {crowd.map(({ anchor, b, text, tx }) => (
+              <SvgText fill={CROWD} fontSize={12} fontWeight="800" key={`t${b.x}`} textAnchor={anchor} x={tx} y={Y - 8 - barH(b.usd) - 6}>
+                {text}
+              </SvgText>
+            ))}
             {end != null ? (
               <G>
-                <Line stroke={C.text} strokeDasharray="5 4" strokeWidth={3} x1={xe} x2={xe} y1={8} y2={Y + 18} />
-                <SvgText fill={C.text} fontSize={13} fontWeight="800" textAnchor={worstRight ? 'start' : 'end'} x={wx} y={19}>
+                <Line stroke={past ? C.red : C.text} strokeDasharray="5 4" strokeWidth={2.5} x1={xe} x2={xe} y1={6} y2={Y + 14} />
+                <SvgText fill={past ? C.red : C.text} fontSize={13} fontWeight="800" textAnchor={worstRight ? 'start' : 'end'} x={wx} y={17}>
                   {worstText}
                 </SvgText>
-                {past ? (
-                  <G>
-                    <Rect fill={C.red} height={20} rx={10} width={chipW} x={chipX} y={5} />
-                    <SvgText fill="#fff" fontSize={12} fontWeight="800" textAnchor="middle" x={chipX + chipW / 2} y={19}>
-                      Past liq
-                    </SvgText>
-                  </G>
-                ) : null}
               </G>
             ) : null}
-            <Line stroke={C.red} strokeLinecap="round" strokeWidth={4} x1={xl} x2={xl} y1={Y - 16} y2={Y + 16} />
+            <Line stroke={C.red} strokeLinecap="round" strokeWidth={4} x1={xl} x2={xl} y1={Y - 14} y2={Y + 14} />
             <NowDot xl={xl} xm={xm} y={Y} />
-            <SvgText fill={C.red} fontSize={15} fontWeight="800" textAnchor="middle" x={cl} y={Y + 42}>
+            <SvgText fill={C.red} fontSize={14} fontWeight="800" textAnchor="middle" x={cl} y={Y + 36}>
               {liqText}
             </SvgText>
-            <SvgText fill={C.text} fontSize={15} fontWeight="800" textAnchor="middle" x={cn} y={Y + 42}>
+            <SvgText fill={C.text} fontSize={14} fontWeight="800" textAnchor="middle" x={cn} y={Y + 36}>
               {nowText}
             </SvgText>
           </Svg>
@@ -254,13 +240,13 @@ export function AlertTrack({ p, pct }: { p: Position; pct: number }) {
   const xl = x(p.liqPrice)
   const xa = x(pa)
   const Yr = 44
-  const clamp = (v: number, t: string, size: number) => Math.min(w - (t.length * size * 0.5) / 2 - 2, Math.max((t.length * size * 0.5) / 2 + 2, v))
+  const clamp = (v: number, t: string, size: number) => Math.min(w - (t.length * size * 0.6) / 2 - 2, Math.max((t.length * size * 0.6) / 2 + 2, v))
   const alertText = `Alert at ${px(pa)}`
   const liqText = `Liq ${px(p.liqPrice)}`
   const nowText = `Now ${px(p.markPrice)}`
   const cl = clamp(xl, liqText, 14)
   let cn = clamp(xm, nowText, 14)
-  const half = (t: string) => (t.length * 14 * 0.5) / 2
+  const half = (t: string) => (t.length * 14 * 0.6) / 2
   // keep Liq and Now apart when the price is close to liquidation
   if (Math.abs(cn - cl) < half(liqText) + half(nowText) + 8) cn = clamp(cl + (xm >= xl ? 1 : -1) * (half(liqText) + half(nowText) + 8), nowText, 14)
   return (

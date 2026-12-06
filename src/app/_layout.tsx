@@ -2,7 +2,7 @@ import '../global.css'
 
 import Ionicons from '@expo/vector-icons/Ionicons'
 import { Tabs } from 'expo-router/js-tabs'
-import '@/features/liq/alarm'
+import { snooze } from '@/features/liq/alarm'
 import { $selected } from '@/features/liq/store'
 import { useMobileWallet } from '@wallet-ui/react-native-kit'
 import * as Notifications from 'expo-notifications'
@@ -34,6 +34,11 @@ function AppTabs() {
 
   // Tapping an alarm opens the confirm sheet for that position.
   useEffect(() => {
+    if (last?.actionIdentifier === 'snooze') {
+      snooze()
+      void Notifications.dismissNotificationAsync(last.notification.request.identifier)
+      return
+    }
     const pubkey = last?.notification.request.content.data?.pubkey
     if (typeof pubkey === 'string') router.navigate({ pathname: '/positions', params: { open: pubkey } })
   }, [last, router])

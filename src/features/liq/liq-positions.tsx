@@ -46,7 +46,7 @@ export function LiqPositions() {
         style={({ pressed }) => ({ alignItems: 'center', backgroundColor: C.card, borderRadius: 22, flexDirection: 'row', gap: 8, minHeight: 44, opacity: pressed ? 0.85 : 1, paddingHorizontal: 12 })}
       >
         <Ionicons color={C.accent} name={isOwn ? 'wallet-outline' : 'eye-outline'} size={16} />
-        <Text style={{ color: C.text, fontSize: 14, fontWeight: '600' }}>{isOwn ? `Your wallet ${ellipsify(owner)}` : ellipsify(owner)}</Text>
+        <Text style={{ color: C.text, fontSize: 14, fontWeight: '600' }}>{isOwn ? `Your wallet ${ellipsify(owner)}` : (DEMO.find((d) => d[1] === owner)?.[0] ?? ellipsify(owner))}</Text>
         <Ionicons color={C.muted} name="chevron-down" size={16} />
       </Pressable>
       {q.dataUpdatedAt ? <UpdatedAgo at={q.dataUpdatedAt} busy={q.isFetching} stale={stale} /> : null}

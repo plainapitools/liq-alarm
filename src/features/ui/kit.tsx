@@ -54,19 +54,26 @@ export function Screen({ children, footer, keyboardEnd, onRefresh, resetKey, sub
     return () => s.remove()
   }, [keyboardEnd])
   const [refreshing, setRefreshing] = useState(false)
-    return (
+  const [kb, setKb] = useState(false)
+  useEffect(() => {
+    const a = Keyboard.addListener('keyboardDidShow', () => setKb(true))
+    const b = Keyboard.addListener('keyboardDidHide', () => setKb(false))
+    return () => (a.remove(), b.remove())
+  }, [])
+  return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ backgroundColor: C.bg, flex: 1 }}>
       <View style={{ backgroundColor: C.bg, gap: 12, paddingBottom: 8, paddingHorizontal: 20, paddingTop: insets.top + 12, zIndex: 2 }}>
         <Header title={title} />
         {sub}
-        <View pointerEvents="none" style={{ bottom: -16, height: 16, left: 0, position: 'absolute', right: 0 }}><Svg height="100%" preserveAspectRatio="none" viewBox="0 0 100 16" width="100%">
+        <View pointerEvents="none" style={{ bottom: -28, height: 28, left: 0, position: 'absolute', right: 0 }}><Svg height="100%" preserveAspectRatio="none" viewBox="0 0 100 28" width="100%">
           <Defs>
             <LinearGradient id="scrim" x1="0" x2="0" y1="0" y2="1">
               <Stop offset="0" stopColor={C.bg} stopOpacity={1} />
+              <Stop offset="0.4" stopColor={C.bg} stopOpacity={0.7} />
               <Stop offset="1" stopColor={C.bg} stopOpacity={0} />
             </LinearGradient>
           </Defs>
-          <Rect fill="url(#scrim)" height={16} width={100} />
+          <Rect fill="url(#scrim)" height={28} width={100} />
         </Svg></View>
       </View>
       <ScrollView
@@ -101,11 +108,22 @@ export function Screen({ children, footer, keyboardEnd, onRefresh, resetKey, sub
         <Animated.View entering={FadeIn.duration(200)} style={{ flexGrow: 1, gap: 16 }}>
           {children}
         </Animated.View>
-        {footer}
+        {kb ? null : footer}
       </ScrollView>
+      <View pointerEvents="none" style={{ bottom: 0, height: 28, left: 0, position: 'absolute', right: 0 }}>
+        <Svg height="100%" preserveAspectRatio="none" viewBox="0 0 100 28" width="100%">
+          <Defs>
+            <LinearGradient id="scrimB" x1="0" x2="0" y1="0" y2="1">
+              <Stop offset="0" stopColor={C.bg} stopOpacity={0} />
+              <Stop offset="1" stopColor={C.bg} stopOpacity={0.9} />
+            </LinearGradient>
+          </Defs>
+          <Rect fill="url(#scrimB)" height={28} width={100} />
+        </Svg>
+      </View>
       {toast ? (
-        <Animated.View entering={FadeInDown.duration(200)} exiting={FadeOut.duration(200)} pointerEvents="none" style={{ paddingBottom: 12, paddingHorizontal: 20, paddingTop: 4 }}>
-          <View style={{ alignItems: 'center', backgroundColor: '#1E2A3D', borderRadius: 16, flexDirection: 'row', gap: 10, minHeight: 52, paddingHorizontal: 16, paddingVertical: 12 }}>
+        <Animated.View entering={FadeInDown.duration(200)} exiting={FadeOut.duration(200)} pointerEvents="none" style={{ bottom: 14, left: 0, paddingHorizontal: 20, position: 'absolute', right: 0 }}>
+          <View style={{ alignItems: 'center', backgroundColor: '#1E2A3D', borderRadius: 16, elevation: 6, flexDirection: 'row', gap: 10, minHeight: 52, paddingHorizontal: 16, paddingVertical: 12 }}>
             <Ionicons color={toast.ok ? C.green : C.amber} name={toast.ok ? 'checkmark-circle' : 'alert-circle'} size={22} />
             <Text style={{ color: C.text, flex: 1, fontSize: 15, fontWeight: '600' }}>{toast.text}</Text>
           </View>
@@ -136,8 +154,8 @@ export function Logo({ size = 34 }: { size?: number }) {
 function Header({ title }: { title?: string }) {
   return (
     <View style={{ alignItems: 'center', flexDirection: 'row', gap: 10, minHeight: 44 }}>
-      <Logo />
-      <Text accessibilityRole="header" style={{ color: C.text, fontSize: 20, fontWeight: '800' }}>
+      {title ? null : <Logo />}
+      <Text accessibilityRole="header" style={title ? { color: C.text, fontSize: 28, fontWeight: '800', letterSpacing: -0.5 } : { color: C.text, fontSize: 20, fontWeight: '800' }}>
         {title ?? 'Liq Alarm'}
       </Text>
     </View>
@@ -277,7 +295,7 @@ export function CountUp({ decimals = 1, style, suffix = '%', to }: { decimals?: 
   return <Text style={[NUM, style]}>{`${v.toFixed(decimals)}${suffix}`}</Text>
 }
 
-export function Segmented({ onChange, options, value }: { onChange: (v: number) => void; options: number[]; value: number }) {
+export function Segmented({ compact, onChange, options, value }: { compact?: boolean; onChange: (v: number) => void; options: number[]; value: number }) {
   const [w, setW] = useState(0)
   const idx = Math.max(0, options.indexOf(value))
   const x = useSharedValue(idx)
@@ -292,8 +310,8 @@ export function Segmented({ onChange, options, value }: { onChange: (v: number) 
       {options.map((o) => {
         const on = o === value
         return (
-          <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} key={o} onPress={() => onChange(o)} style={{ alignItems: 'center', flex: 1, justifyContent: 'center', minHeight: 44 }}>
-            <Text style={{ color: on ? C.text : C.muted, fontSize: 15, fontWeight: '700' }}>{`${o}%`}</Text>
+          <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} key={o} onPress={() => onChange(o)} style={{ alignItems: 'center', flex: 1, justifyContent: 'center', minHeight: compact ? 36 : 44 }}>
+            <Text style={{ color: on ? C.text : C.muted, fontSize: compact ? 14 : 15, fontWeight: '700' }}>{`${o}%`}</Text>
           </Pressable>
         )
       })}
@@ -472,7 +490,7 @@ export function LiveDot({ color = C.green }: { color?: string }) {
 }
 
 /** "Updated 12s ago", ticks every second. Amber and "Offline" when the last refresh failed. */
-export function UpdatedAgo({ at, busy, stale }: { at: number; busy?: boolean; stale?: boolean }) {
+export function UpdatedAgo({ at, stale }: { at: number; busy?: boolean; stale?: boolean }) {
   // The clock lives in state so the label really re-renders each second (a bare Date.now() in render gets memoized).
   const [now, setNow] = useState(Date.now())
   useEffect(() => {
@@ -484,7 +502,7 @@ export function UpdatedAgo({ at, busy, stale }: { at: number; busy?: boolean; st
   const color = stale ? C.amber : C.muted
   return (
     <View style={{ alignItems: 'center', flexDirection: 'row', gap: 6 }}>
-      {busy ? <ActivityIndicator color={C.accent} size="small" /> : <LiveDot color={stale ? C.amber : C.green} />}
+      <LiveDot color={stale ? C.amber : C.green} />
       <Text style={[NUM, T.small, { color }]}>{at ? (stale ? `Last data ${ago} ago` : `Updated ${ago} ago`) : ''}</Text>
     </View>
   )

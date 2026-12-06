@@ -136,6 +136,7 @@ export function LiqWatchCard() {
       <Btn disabled={!valid} icon="eye-outline" onPress={add}>
         Watch
       </Btn>
+      {value ? null : <Text style={[T.small, { marginTop: -8, textAlign: 'center' }]}>Paste an address above to switch Watch on.</Text>}
       {watched.length ? <Label>Saved addresses</Label> : null}
       {watched.map((a) => (
         <View key={a} style={{ alignItems: 'center', flexDirection: 'row', gap: 8 }}>

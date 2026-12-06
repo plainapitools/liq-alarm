@@ -170,21 +170,20 @@ export function LiqAlarmSettings() {
 
   return (
     <Screen resetKey={owner} title="Alarm" toast={toast}>
-      <Card style={{ alignItems: 'center', gap: 12, overflow: 'hidden', paddingVertical: 24 }}>
-        <View style={{ alignItems: 'center', backgroundColor: on ? C.green + '26' : C.cardHi, borderRadius: 52, height: 104, justifyContent: 'center', width: 104 }}>
-          <View style={{ alignItems: 'center', backgroundColor: on ? C.green + '33' : C.bg, borderRadius: 38, height: 76, justifyContent: 'center', width: 76 }}>
-            <Ionicons color={on ? C.green : C.muted} name={on ? 'shield-checkmark' : 'shield-outline'} size={44} />
+      <Card style={{ gap: 14, padding: 16 }}>
+        <Pressable disabled={!owner} onPress={() => void toggle()} style={{ alignItems: 'center', flexDirection: 'row', gap: 14 }}>
+          <View style={{ alignItems: 'center', backgroundColor: (on ? C.green : C.amber) + '24', borderRadius: 18, height: 56, justifyContent: 'center', width: 56 }}>
+            <Ionicons color={on ? C.green : C.amber} name={on ? 'shield-checkmark' : 'shield-outline'} size={30} />
           </View>
-        </View>
-        <Text style={{ color: C.text, fontSize: 24, fontWeight: '800' }}>{on ? "You're protected" : 'Alarm is off'}</Text>
-        <Text style={[T.body, { color: C.muted, textAlign: 'center' }]}>{status}</Text>
-        {on ? <Text style={[T.small, { textAlign: 'center' }]}>{lastText}</Text> : null}
-        {!isOwn && owner ? <Text style={[T.small, { textAlign: 'center' }]}>Watch-only. Connect your own wallet on Home to arm it too.</Text> : null}
-        {log ? <Text style={{ color: C.amber, fontSize: 14, textAlign: 'center' }}>{log}</Text> : null}
-        <Pressable disabled={!owner} onPress={() => void toggle()} style={{ alignItems: 'center', alignSelf: 'stretch', backgroundColor: C.cardHi, borderRadius: 16, flexDirection: 'row', justifyContent: 'space-between', marginTop: 8, minHeight: 60, paddingHorizontal: 16 }}>
-          <Text style={T.h2}>Alarm</Text>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={{ color: C.text, fontSize: 20, fontWeight: '800' }}>{on ? "You're protected" : 'Alarm is off'}</Text>
+            <Text style={T.small}>{status}</Text>
+          </View>
           <Toggle disabled={!owner} nudge={nudge} on={on} onPress={() => void toggle()} />
         </Pressable>
+        {on ? <Text style={T.small}>{lastText}</Text> : null}
+        {!isOwn && owner ? <Text style={T.small}>{`Alarm watches ${ellipsify(owner)}. Connect a wallet to also watch your own.`}</Text> : null}
+        {log ? <Text style={{ color: C.amber, fontSize: 14 }}>{log}</Text> : null}
       </Card>
 
       {ask ? (
@@ -211,8 +210,8 @@ export function LiqAlarmSettings() {
         </Card>
       ) : null}
 
-      <Card>
-        <Text style={T.h2}>Liquidation alert</Text>
+      <Card style={{ gap: 12 }}>
+        <Text style={T.h2}>Alert me at</Text>
         {lead ? (
           <>
             <AlertTrack p={lead} pct={s.thresholdPct} />
@@ -222,25 +221,27 @@ export function LiqAlarmSettings() {
                 : `You get an alert if ${lead.market} falls to ${px(pa)}. Now it is ${lead.distancePct.toFixed(1)}% from liquidation.`}
             </Text>
           </>
-        ) : (
-          <Text style={T.small}>{`Alert when the price is within ${s.thresholdPct}% of liquidation.`}</Text>
-        )}
+        ) : null}
         <Segmented onChange={(v) => $settings.set({ ...s, thresholdPct: v })} options={[5, 10, 15, 20]} value={s.thresholdPct} />
-        <Text style={[T.h2, { marginTop: 4 }]}>Crowd alert</Text>
-        <Text style={T.small}>{`Alert when the price is within ${s.crowdPct}% of a big cluster of other traders' liquidations.`}</Text>
-        <Segmented onChange={(v) => $settings.set({ ...s, crowdPct: v })} options={[1, 3, 5, 10]} value={s.crowdPct} />
-      </Card>
-
-      <Card>
-        <Text style={T.h2}>Test your alarm</Text>
-        <Text style={T.small}>{`Sends a real notification now for ${owner ? ellipsify(owner) : 'the address you watch'}, so you know alerts reach you.`}</Text>
-        <Btn icon="notifications" onPress={test}>
-          Test alarm now
-        </Btn>
+        <Text style={T.small}>{`% away from your liquidation price`}</Text>
+        <View style={{ alignItems: 'center', flexDirection: 'row', gap: 12, marginTop: 4 }}>
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: C.text, fontSize: 15, fontWeight: '700' }}>Crowd alert</Text>
+            <Text style={T.small}>% from a liquidation pile</Text>
+          </View>
+          <View style={{ width: 176 }}>
+            <Segmented compact onChange={(v) => $settings.set({ ...s, crowdPct: v })} options={[1, 3, 5, 10]} value={s.crowdPct} />
+          </View>
+        </View>
       </Card>
 
       <Card style={{ gap: 12 }}>
-        <Label>Recent checks</Label>
+        <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' }}>
+          <Label>Recent checks</Label>
+          <Btn compact icon="notifications" kind="secondary" onPress={test} style={{ minHeight: 40, paddingHorizontal: 14 }}>
+            Send test alert
+          </Btn>
+        </View>
         {hist.length ? (
           hist.map((h) => (
             <View key={h.t} style={{ alignItems: 'center', flexDirection: 'row', gap: 12, minHeight: 36 }}>
@@ -256,7 +257,7 @@ export function LiqAlarmSettings() {
             </View>
           ))
         ) : (
-          <Text style={T.small}>No checks yet. Android runs the first one within about 15 minutes after you switch the alarm on, or tap Test alarm now.</Text>
+          <Text style={T.small}>No checks yet. Android runs the first one within about 15 minutes after you switch the alarm on, or tap Send test alert.</Text>
         )}
         {hist.length ? <Text style={T.small}>Android runs background checks about every 15 minutes, later in battery saver.</Text> : null}
       </Card>
