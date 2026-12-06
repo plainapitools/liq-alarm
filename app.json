@@ -1,6 +1,6 @@
 {
   "expo": {
-    "version": "1.0.1",
+    "version": "1.0.2",
     "android": {
       "adaptiveIcon": {
         "backgroundColor": "#0B1220",
@@ -12,7 +12,15 @@
         "android.permission.SYSTEM_ALERT_WINDOW"
       ],
       "package": "fun.liqalarm.app",
-      "versionCode": 2,
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "category": ["BROWSABLE", "DEFAULT"],
+          "data": [{ "host": "liq-alarm-api.vercel.app", "pathPrefix": "/.well-known/app-link", "scheme": "https" }]
+        }
+      ],
+      "versionCode": 3,
       "predictiveBackGestureEnabled": false
     },
     "experiments": {

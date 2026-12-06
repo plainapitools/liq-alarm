@@ -31,11 +31,12 @@ export function riskInfo(p: Position, m?: Market | null) {
   if (!m || m.hourly.length < 24) return { color: GREY, note: '' }
   const w = worstMoves(p, m)
   const d = p.distancePct
-  const word = p.side === 'long' ? 'drop' : 'rise'
-  if (d < w.h24) return { color: '#EF4444', note: `Risky: a ${w.h24.toFixed(1)}% ${word} within 24 hours happened in the last 30 days. That is farther than your ${d.toFixed(1)}%.` }
+  const verb = p.side === 'long' ? 'fell' : 'rose'
+  const lead = `In the last 30 days ${p.market} ${verb} ${w.h24.toFixed(1)}% within 24 hours. Your liquidation is ${d.toFixed(1)}% away`
+  if (d < w.h24) return { color: '#EF4444', note: `${lead}, so a move like that would have liquidated you.` }
   if (d < 2 * w.h24 || d < 3 * w.h1)
-    return { color: '#F59E0B', note: `Watch it: your ${d.toFixed(1)}% is less than 2x the worst 24-hour ${word} (${w.h24.toFixed(1)}%) or 3x the worst 1-hour ${word} (${w.h1.toFixed(1)}%).` }
-  return { color: '#22C55E', note: `Comfortable: your ${d.toFixed(1)}% is more than 2x the worst 24-hour ${word} of the last 30 days (${w.h24.toFixed(1)}%).` }
+    return { color: '#F59E0B', note: `${lead}, so you would have survived, but with less than 2x room (worst 1-hour move ${w.h1.toFixed(1)}%).` }
+  return { color: '#22C55E', note: `${lead}, so you would have survived with more than 2x room to spare.` }
 }
 
 export function badHourText(p: Position, m: Market) {
@@ -63,11 +64,11 @@ export function crowdBetween(p: Position, c: Crowd): CrowdLevel[] {
     .filter((l) => l.side === p.side && l.price > lo && l.price < hi)
     .sort((a, b) => b.usd - a.usd)
     .slice(0, 4)
-    .sort((a, b) => Math.abs(a.distancePct) - Math.abs(b.distancePct))
+    .sort((a, b) => Math.abs(a.price - p.markPrice) - Math.abs(b.price - p.markPrice))
 }
 
-export const crowdSentence = (p: Position, l: CrowdLevel) =>
-  `${usd(l.usd)} of ${l.side}s get liquidated at ${px(l.price)}, before yours at ${px(p.liqPrice)}`
+export const crowdSentence = (_p: Position, l: CrowdLevel) =>
+  `${usd(l.usd)} of ${l.side}s liquidate at ${px(l.price)}`
 
 // Age of the crowd snapshot, in plain words.
 export function snapshotAge(at?: number) {

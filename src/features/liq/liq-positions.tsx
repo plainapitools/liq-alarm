@@ -81,7 +81,7 @@ function PositionCard({ onAct, p }: { onAct: () => void; p: Position }) {
       {market.data && fundingText(p, market.data) ? (
         <Text className="text-sm text-neutral-700 dark:text-neutral-300">{fundingText(p, market.data)}</Text>
       ) : null}
-      <Text className="mt-2 font-semibold text-neutral-900 dark:text-white">Crowd liquidations before yours</Text>
+      <Text className="mt-2 font-semibold text-neutral-900 dark:text-white">Crowd liquidations before yours (snapshot)</Text>
       {crowd.data?.snapshotAt ? <Text className="text-sm text-muted">{snapshotAge(crowd.data.snapshotAt)}</Text> : null}
       {crowd.isLoading ? <Text className="text-muted">Loading...</Text> : null}
       {crowd.data && !levels.length ? <Text className="text-muted">No big clusters between mark and your liq price.</Text> : null}

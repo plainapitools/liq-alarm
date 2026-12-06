@@ -28,7 +28,7 @@ export async function runCheck(force = false): Promise<string[]> {
     // "Big" is relative: one of the 3 biggest clusters on this side for the market.
     const top = crowd ? topCrowd(p, crowd) : []
     const near = crowd && crowdBetween(p, crowd).find((l) => top.some((t) => t.price === l.price) && Math.abs(l.distancePct) <= crowdPct)
-    if (near) alerts.push(crowdSentence(p, near))
+    if (near) alerts.push(`${crowdSentence(p, near)}, before your liquidation at ${px(p.liqPrice)}.`)
     for (const body of alerts) {
       const key = `sent:${p.pubkey}:${body.slice(0, 12)}`
       if (!force && Date.now() - (kv.getNumber(key) ?? 0) < REPEAT_MS) continue
@@ -66,6 +66,12 @@ TaskManager.defineTask(TASK, async () => {
     return BackgroundTask.BackgroundTaskResult.Failed
   }
 })
+
+export const isAlarmOn = () => TaskManager.isTaskRegisteredAsync(TASK)
+
+export async function alarmOff() {
+  if (await isAlarmOn()) await BackgroundTask.unregisterTaskAsync(TASK)
+}
 
 export async function setupAlarm() {
   await Notifications.setNotificationChannelAsync('liq', {

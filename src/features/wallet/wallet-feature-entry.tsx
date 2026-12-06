@@ -1,7 +1,7 @@
 import { useMobileWallet } from '@wallet-ui/react-native-kit'
 import { Text } from 'react-native'
 
-import { LiqEmptyState, LiqWatchCard } from '@/features/liq/liq-watch-card'
+import { LiqEmptyState, LiqWatchCard, TraderChips } from '@/features/liq/liq-watch-card'
 import { useOwner } from '@/features/liq/use-owner'
 import { ShellUiPage } from '@/features/shell/ui/shell-ui-page'
 import { WalletFeatureConnected } from '@/features/wallet/wallet-feature-connected'
@@ -20,6 +20,8 @@ export function WalletFeatureEntry() {
       <Text className="text-neutral-600 dark:text-neutral-300">
         It shows how close you are, how often price has moved that far, and where other traders get liquidated.
       </Text>
+      <Text className="font-semibold text-neutral-900 dark:text-white">Try a live trader (real Jupiter Perps positions):</Text>
+      <TraderChips />
       <LiqEmptyState owner={owner} />
       {account ? (
         <WalletFeatureConnected account={account} wallet={wallet} />

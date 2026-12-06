@@ -1,7 +1,7 @@
 import { Button } from 'heroui-native/button'
 import { Card } from 'heroui-native/card'
 import { Input } from 'heroui-native/input'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useMobileWallet } from '@wallet-ui/react-native-kit'
 import { Text } from 'react-native'
 import { verifyArm } from './api'
@@ -12,8 +12,9 @@ import { executeWalletSignIn } from '@/features/wallet/util/execute-wallet-sign-
 import { ellipsify } from '@/features/wallet/util/ellipsify'
 
 import { ShellUiPage } from '@/features/shell/ui/shell-ui-page'
-import { runCheck, setupAlarm } from './alarm'
+import { alarmOff, isAlarmOn, runCheck, setupAlarm } from './alarm'
 import { LiqAttribution } from './liq-attribution'
+import { useOwner } from './use-owner'
 import { $armed, $settings, useArmed, useSettings } from './store'
 import { formatError } from '@/features/wallet/util/format-error'
 
@@ -23,6 +24,11 @@ export function LiqAlarmSettings() {
   const { account, signIn } = useMobileWallet()
   const { cluster } = useAppCluster()
   const armed = useArmed()
+  const { owner } = useOwner()
+  const [on, setOn] = useState(false)
+  useEffect(() => {
+    isAlarmOn().then(setOn, () => {})
+  }, [])
   async function arm() {
     if (!account) return setLog('Connect a wallet on the Wallet tab first.')
     try {
@@ -67,22 +73,32 @@ export function LiqAlarmSettings() {
         <Text className="text-muted">
           Android runs the background check about every 15 minutes at best, not in real time. It can be later when the phone is in battery saver.
         </Text>
+        <Text className="text-muted">{owner ? `Watching ${ellipsify(owner)}` : 'Not watching anything yet. Connect a wallet or pick a trader on Home.'}</Text>
+        {on ? <Text className="font-semibold text-green-600">Alarm on (checks about every 15 min)</Text> : null}
         <Button
           onPress={async () => {
             try {
+              if (on) {
+                await alarmOff()
+                setOn(false)
+                return setLog('Alarm off.')
+              }
               const st = await setupAlarm()
-              setLog(st === 'granted' ? 'Alarm on. Background check registered (about every 15 min).' : 'Notification permission denied.')
+              setOn(await isAlarmOn())
+              setLog(st === 'granted' ? '' : 'Notification permission denied.')
             } catch (e) {
               setLog(formatError(e))
             }
           }}
+          variant={on ? 'outline' : 'primary'}
         >
-          Turn alarm on
+          {on ? 'Turn alarm off' : 'Turn alarm on'}
         </Button>
         <Button
           onPress={async () => {
             try {
               await setupAlarm()
+              setOn(await isAlarmOn())
               setLog('Checking real data...')
               setLog((await runCheck(true)).join('\n'))
             } catch (e) {

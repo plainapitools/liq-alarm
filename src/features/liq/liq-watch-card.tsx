@@ -44,8 +44,7 @@ export function LiqEmptyState({ owner }: { owner: string | null }) {
   if (!owner || !q.data || q.data.positions.length) return null
   return (
     <Card className="gap-3 p-5">
-      <Text className="font-semibold text-neutral-900 dark:text-white">No Jupiter Perps positions for this wallet. Try a live trader:</Text>
-      <TraderChips />
+      <Text className="font-semibold text-neutral-900 dark:text-white">No Jupiter Perps positions for this wallet. Tap a live trader above, or watch any address below.</Text>
     </Card>
   )
 }
@@ -75,8 +74,6 @@ export function LiqWatchCard() {
           Watch
         </Button>
       </View>
-      <Text className="text-muted">One tap: real Jupiter Perps traders</Text>
-      <TraderChips />
       {value && !valid ? <Text className="text-red-500">Not a valid Solana address.</Text> : null}
       {watched.map((a) => (
         <View className="flex-row items-center gap-2" key={a}>
