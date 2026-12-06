@@ -3,16 +3,52 @@ import * as Clipboard from 'expo-clipboard'
 import { Button } from 'heroui-native/button'
 import { Card } from 'heroui-native/card'
 import { Input } from 'heroui-native/input'
+import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Text, View } from 'react-native'
 
 import { ellipsify } from '@/features/wallet/util/ellipsify'
+import { getPositions } from './api'
 import { $selected, $watched, useSelected, useWatched } from './store'
 
 const DEMO = [
   ['Trader A', 'XLNEqFBK5FwNmxqCNfy1iaJ5GDfNGzKz1NALTpgPnco'],
   ['Trader B', '8Mtzci2dVHHFe7kVkXFCt9NegD84scFwGLjUp1WRZzoH'],
 ] as const
+
+export function TraderChips() {
+  const watched = useWatched()
+  return (
+    <View className="flex-row gap-2">
+      {DEMO.map(([name, a]) => (
+        <Button
+          className="flex-1"
+          key={a}
+          size="sm"
+          variant="outline"
+          onPress={() => {
+            if (!watched.includes(a)) $watched.set([...watched, a])
+            $selected.set(a)
+          }}
+        >
+          {name}
+        </Button>
+      ))}
+    </View>
+  )
+}
+
+/** Shown when the wallet being looked at has no Jupiter Perps positions: never a dead end. */
+export function LiqEmptyState({ owner }: { owner: string | null }) {
+  const q = useQuery({ enabled: !!owner, queryFn: () => getPositions(owner!), queryKey: ['positions', owner], refetchInterval: 60_000 })
+  if (!owner || !q.data || q.data.positions.length) return null
+  return (
+    <Card className="gap-3 p-5">
+      <Text className="font-semibold text-neutral-900 dark:text-white">No Jupiter Perps positions for this wallet. Try a live trader:</Text>
+      <TraderChips />
+    </Card>
+  )
+}
 
 export function LiqWatchCard() {
   const [text, setText] = useState('')
@@ -40,22 +76,7 @@ export function LiqWatchCard() {
         </Button>
       </View>
       <Text className="text-muted">One tap: real Jupiter Perps traders</Text>
-      <View className="flex-row gap-2">
-        {DEMO.map(([name, a]) => (
-          <Button
-            className="flex-1"
-            key={a}
-            size="sm"
-            variant="outline"
-            onPress={() => {
-              if (!watched.includes(a)) $watched.set([...watched, a])
-              $selected.set(a)
-            }}
-          >
-            {name}
-          </Button>
-        ))}
-      </View>
+      <TraderChips />
       {value && !valid ? <Text className="text-red-500">Not a valid Solana address.</Text> : null}
       {watched.map((a) => (
         <View className="flex-row items-center gap-2" key={a}>

@@ -1,18 +1,15 @@
-import { transact } from '@solana-mobile/mobile-wallet-adapter-protocol-kit'
-import { getBase58Decoder, getBase64Encoder, getTransactionDecoder } from '@solana/kit'
+import { getBase58Decoder, getBase64Encoder, getTransactionDecoder, type Transaction } from '@solana/kit'
 
 import { buildDecrease, type Position } from './api'
 
-const identity = { name: 'Liq Alarm', uri: 'https://liqalarm.fun' }
-
-/** Build the decrease tx on the backend, then sign+send it with the wallet on solana:mainnet
- *  (Jupiter Perps is mainnet only, whatever cluster the app UI is set to). */
-export async function decreasePosition(p: Position, fraction: number): Promise<string> {
+/** Build the decrease tx on the backend, then sign+send it with the connected wallet session
+ *  (same app identity and auth token as connect, so no second authorize screen). The app runs on mainnet only. */
+export async function decreasePosition(
+  p: Position,
+  fraction: number,
+  signAndSend: (tx: Transaction, minContextSlot: bigint) => Promise<unknown>,
+): Promise<string> {
   const { tx } = await buildDecrease(p, fraction)
   const transaction = getTransactionDecoder().decode(getBase64Encoder().encode(tx))
-  const [sig] = await transact(async (wallet) => {
-    await wallet.authorize({ chain: 'solana:mainnet', identity })
-    return wallet.signAndSendTransactions({ transactions: [transaction] })
-  })
-  return getBase58Decoder().decode(sig)
+  return getBase58Decoder().decode((await signAndSend(transaction, 0n)) as Uint8Array)
 }

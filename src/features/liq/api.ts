@@ -23,10 +23,10 @@ export type Market = {
   hourly: unknown[]
   badHour: Buckets
   badHourDirectional: { down: Buckets; up: Buckets }
-  perpsCrowd?: { openInterestUsd: number; fundingPct: number; venues: unknown[] } | null
+  perpsCrowd?: { openInterestUsd: number; fundingPct: number; fundingState?: 'longs' | 'shorts' | 'neutral'; venues: unknown[] } | null
 }
 export type CrowdLevel = { price: number; usd: number; side: Side; distancePct: number }
-export type Crowd = { symbol: string; price: number; levels: CrowdLevel[] }
+export type Crowd = { symbol: string; price: number; levels: CrowdLevel[]; snapshotAt?: number }
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(API_BASE + path, init)
@@ -39,6 +39,12 @@ export const getPositions = (owner: string) =>
   call<{ positions: Position[]; updatedAt: number }>(`/api/positions?owner=${owner}`)
 export const getMarket = (symbol: string) => call<Market>(`/api/market?symbol=${symbol}`)
 export const getCrowd = (symbol: string) => call<Crowd>(`/api/crowd?symbol=${symbol}`)
+export const verifyArm = (address: string, message: string, signature: string) =>
+  call<{ ok: boolean }>('/api/arm', {
+    body: JSON.stringify({ address, message, signature }),
+    headers: { 'content-type': 'application/json' },
+    method: 'POST',
+  })
 export const buildDecrease = (p: Position, fraction: number) =>
   call<{ tx: string; summary?: unknown }>('/api/tx/decrease', {
     body: JSON.stringify(

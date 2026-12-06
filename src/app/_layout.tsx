@@ -54,7 +54,7 @@ function AppTabs() {
           tabBarIcon: ({ color, focused, size }) => (
             <Ionicons color={color as string} name={focused ? 'wallet' : 'wallet-outline'} size={size} />
           ),
-          title: 'Wallet',
+          title: 'Home',
         }}
       />
       <Tabs.Screen
@@ -75,15 +75,6 @@ function AppTabs() {
             <Ionicons color={color as string} name={focused ? 'alarm' : 'alarm-outline'} size={size} />
           ),
           title: 'Alarm',
-        }}
-      />
-      <Tabs.Screen
-        name="tools"
-        options={{
-          tabBarIcon: ({ color, focused, size }) => (
-            <Ionicons color={color as string} name={focused ? 'construct' : 'construct-outline'} size={size} />
-          ),
-          title: 'Tools',
         }}
       />
       <Tabs.Screen

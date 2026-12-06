@@ -2,7 +2,7 @@
 
 A phone alarm for Jupiter Perps traders on Solana. It watches your open positions and alerts your phone before you get liquidated. Built for the Superteam x CoinGecko Long Tail hackathon, Seeker Mobile track.
 
-Download: [latest APK on GitHub Releases](https://github.com/plainapitools/liq-alarm/releases/latest) (`liq-alarm-v1.0.0.apk`).
+Download: [latest APK on GitHub Releases](https://github.com/plainapitools/liq-alarm/releases/latest) (`liq-alarm-v1.0.1.apk`).
 
 | Positions and odds | Alarm fires in the background | Arm alarm (any wallet) | Wallet sign screen |
 | --- | --- | --- | --- |
@@ -13,11 +13,13 @@ Download: [latest APK on GitHub Releases](https://github.com/plainapitools/liq-a
 - Connect a wallet with Mobile Wallet Adapter, or watch any Solana address (paste it, or tap one of two real large Jupiter Perps traders to see real data in one tap).
 - Lists the owner's open Jupiter Perps positions: market, side, size, entry, liquidation price, distance to liquidation.
 - Odds from CoinGecko hourly candles: how often price moved that far in one hour over the last 30 days. If your liquidation is more than 10% away, it shows the real worst 1-hour and worst 24-hour move in the risky direction over 30 days.
-- Funding rate and open interest across the biggest centralized-exchange perps (CoinGecko derivatives), so you can see if your side is the crowded one.
+- Funding rate and open interest across the biggest centralized-exchange perps (CoinGecko derivatives, open-interest weighted, cached 5 min). CoinGecko gives no funding interval per venue, so the rate is shown "per funding period, venues differ". Longs are called crowded only above about +0.03%, shorts below about -0.01%, else near neutral.
 - Crowd levels: nearby prices where many other traders get liquidated, before yours.
-- Alarm: a background check about every 15 minutes, and a local notification when distance to liquidation drops under your threshold or price nears a big crowd level.
+- Alarm: a background check about every 15 minutes, and a local notification when distance to liquidation drops under your threshold or price nears one of the 3 biggest crowd clusters on your side.
 - One tap to close or reduce a position. Jupiter's perps API builds the transaction and your wallet signs it through MWA, on mainnet. Your wallet shows the exact transaction before you approve.
-- "Arm alarm" signs a Sign-In With Solana message with the connected wallet, so the flow works for any wallet, including ones with no positions. No funds move.
+- "Arm alarm" signs a Sign-In With Solana message with the connected wallet. The backend verifies the ed25519 signature (`POST /api/arm`, stores nothing) and the app shows "signature verified". Works for any wallet, including ones with no positions. No funds move.
+- Risk colour compares your distance to liquidation with the worst real 1-hour and 24-hour moves of the last 30 days: red if closer than the worst 24-hour move, amber if under 2x of it (or 3x the worst 1-hour move), else green.
+- Mainnet only (Jupiter Perps is mainnet only). One app identity for connect, sign-in and transactions, so the close flow reuses the wallet authorization.
 - Shows the connected wallet's `.skr` domain and a "Seeker Genesis Token holder" badge when present.
 
 ## Why it needs to be on a phone
@@ -50,10 +52,10 @@ All code in this repo and in the backend repo is new and was written starting De
 
 ## Install the APK
 
-1. On your Android phone open the [latest release](https://github.com/plainapitools/liq-alarm/releases/latest) and download `liq-alarm-v1.0.0.apk`.
+1. On your Android phone open the [latest release](https://github.com/plainapitools/liq-alarm/releases/latest) and download `liq-alarm-v1.0.1.apk`.
 2. Allow "Install unknown apps" for your browser when Android asks.
 3. Open Liq Alarm. Tap a trader chip to see real positions, or connect your wallet.
-4. On the Alarm tab tap Arm alarm, then Turn alarm on. "Test alarm now" shows it firing.
+4. On the Alarm tab tap Arm alarm, then Turn alarm on. "Test alarm now" always sends one real notification: an alert if a position is under your threshold, otherwise a test line with your nearest position and its real distance.
 
 ## Build from source
 
@@ -73,7 +75,7 @@ The APK lands in `android/app/build/outputs/apk/release/`. The JS is bundled, no
 
 `plugins/with-release-signing.js` is an Expo config plugin, so it survives `prebuild --clean`. It turns off R8 minify (which breaks WorkManager at launch) and signs the release with your own keystore if these Gradle properties are set, for example in `~/.gradle/gradle.properties`: `LIQ_STORE_FILE`, `LIQ_STORE_PASSWORD`, `LIQ_KEY_ALIAS`, `LIQ_KEY_PASSWORD`. Without them it signs with the debug key.
 
-The app uses https://liq-alarm-api.vercel.app by default. To use your own backend, set `EXPO_PUBLIC_API_BASE`. To run the backend yourself, copy `.env.example` to `.env.local` in the backend repo, set `COINGECKO_PRO_KEY`, and run `npm run dev`.
+The app uses https://liq-alarm-api.vercel.app by default. To use your own backend, set `EXPO_PUBLIC_API_BASE` (see [`.env.example`](.env.example)). To run the backend yourself, copy `.env.example` to `.env.local` in the backend repo, set `COINGECKO_PRO_KEY`, and run `npm run dev`.
 
 ## Limits, stated honestly
 

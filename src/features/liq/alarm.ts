@@ -4,10 +4,9 @@ import * as TaskManager from 'expo-task-manager'
 
 import { getCrowd, getPositions } from './api'
 import { $alarmOwner, $settings, kv } from './store'
-import { crowdBetween, crowdSentence, px } from './risk'
+import { crowdBetween, crowdSentence, px, topCrowd } from './risk'
 
 const TASK = 'liq-alarm-check'
-const BIG_USD = 5_000_000 // a "big" crowd cluster
 const REPEAT_MS = 6 * 3600_000 // don't repeat the same alert within 6h (background runs only)
 
 Notifications.setNotificationHandler({
@@ -17,7 +16,7 @@ Notifications.setNotificationHandler({
 /** Runs one check against the owner we last looked at. force=true skips the repeat guard (Test button). */
 export async function runCheck(force = false): Promise<string[]> {
   const owner = $alarmOwner.get()
-  if (!owner) return ['No wallet selected yet.']
+  if (!owner) return notify(force, 'Test: notifications work. Pick a wallet or a trader first, then I can watch real positions.')
   const { thresholdPct, crowdPct } = $settings.get()
   const { positions } = await getPositions(owner)
   const sent: string[] = []
@@ -26,7 +25,9 @@ export async function runCheck(force = false): Promise<string[]> {
     if (p.distancePct < thresholdPct)
       alerts.push(`${p.market} ${p.side} is ${p.distancePct.toFixed(1)}% from liquidation (liq ${px(p.liqPrice)}, mark ${px(p.markPrice)}).`)
     const crowd = await getCrowd(p.market).catch(() => null)
-    const near = crowd && crowdBetween(p, crowd).find((l) => l.usd >= BIG_USD && Math.abs(l.distancePct) <= crowdPct)
+    // "Big" is relative: one of the 3 biggest clusters on this side for the market.
+    const top = crowd ? topCrowd(p, crowd) : []
+    const near = crowd && crowdBetween(p, crowd).find((l) => top.some((t) => t.price === l.price) && Math.abs(l.distancePct) <= crowdPct)
     if (near) alerts.push(crowdSentence(p, near))
     for (const body of alerts) {
       const key = `sent:${p.pubkey}:${body.slice(0, 12)}`
@@ -39,8 +40,22 @@ export async function runCheck(force = false): Promise<string[]> {
       sent.push(body)
     }
   }
-  if (!sent.length) sent.push(`${positions.length} position(s) checked, nothing to warn about.`)
+  if (!sent.length) {
+    if (!force) return [`${positions.length} position(s) checked, nothing to warn about.`]
+    const n = positions.reduce((a, b) => (b.distancePct < a.distancePct ? b : a), positions[0])
+    const body = n
+      ? `Test: nearest position is ${n.market} ${n.side}, ${n.distancePct.toFixed(1)}% from liquidation (your threshold ${thresholdPct}%)`
+      : 'Test: notifications work. No open Jupiter Perps positions for this wallet to watch.'
+    await Notifications.scheduleNotificationAsync({ content: { body, data: { pubkey: n?.pubkey }, title: 'Liq Alarm' }, trigger: { channelId: 'liq' } })
+    sent.push(body)
+  }
   return sent
+}
+
+async function notify(force: boolean, body: string) {
+  if (!force) return [body]
+  await Notifications.scheduleNotificationAsync({ content: { body, title: 'Liq Alarm' }, trigger: { channelId: 'liq' } })
+  return [body]
 }
 
 TaskManager.defineTask(TASK, async () => {

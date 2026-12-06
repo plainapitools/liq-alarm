@@ -2,9 +2,9 @@ import { Button } from 'heroui-native/button'
 import { Card } from 'heroui-native/card'
 import { Input } from 'heroui-native/input'
 import { useState } from 'react'
-import { getBase64Decoder } from '@solana/kit'
 import { useMobileWallet } from '@wallet-ui/react-native-kit'
 import { Text } from 'react-native'
+import { verifyArm } from './api'
 
 import { useAppCluster } from '@/features/cluster/data-access/cluster-provider'
 import { createSignInSession } from '@/features/wallet/util/create-sign-in-session'
@@ -33,7 +33,13 @@ export function LiqAlarmSettings() {
         signIn,
         statement: 'Arm Liq Alarm for this wallet. This signature only proves you own the wallet. It moves no funds.',
       })
-      $armed.set({ address: account.address.toString(), at: Date.now(), signature: getBase64Decoder().decode(r.signature) })
+      const address = account.address.toString()
+      // The wallet kit hands back the base64 strings from MWA as UTF-8 bytes, so decoding as text gives base64 again.
+      const signature = new TextDecoder().decode(r.signature)
+      // The backend checks the ed25519 signature and stores nothing.
+      const { ok } = await verifyArm(address, new TextDecoder().decode(r.signedMessage), signature)
+      if (!ok) throw new Error('Signature could not be verified.')
+      $armed.set({ address, at: Date.now(), signature })
       await setupAlarm()
       setLog('')
     } catch (e) {
@@ -49,14 +55,14 @@ export function LiqAlarmSettings() {
     <ShellUiPage>
       <Card className="gap-2 p-5">
         <Text className="text-lg font-bold text-neutral-900 dark:text-white">Arm alarm with your wallet</Text>
-        <Text className="text-muted">Sign a short Sign-In With Solana message to bind the alarm to your wallet. It works for any wallet, even one with no positions. No funds move.</Text>
-        {armed ? <Text className="font-semibold text-green-600">{`Alarm armed by ${ellipsify(armed.address)} (signed)`}</Text> : null}
+        <Text className="text-muted">Sign a short Sign-In With Solana message. Our server checks the signature, so we know you control this wallet. Nothing is stored, no funds move. Works even with no positions.</Text>
+        {armed ? <Text className="font-semibold text-green-600">{`Alarm armed by ${ellipsify(armed.address)} (signature verified)`}</Text> : null}
         <Button onPress={arm}>{armed ? 'Sign again' : 'Arm alarm'}</Button>
       </Card>
       <Card className="gap-2 p-5">
         <Text className="text-neutral-900 dark:text-white">Warn me when liquidation is closer than (%)</Text>
         <Input defaultValue={String(s.thresholdPct)} keyboardType="decimal-pad" onChangeText={num('thresholdPct')} />
-        <Text className="text-neutral-900 dark:text-white">Warn me when price is within (%) of a big crowd level</Text>
+        <Text className="text-neutral-900 dark:text-white">Warn me when price is within (%) of one of the 3 biggest crowd levels</Text>
         <Input defaultValue={String(s.crowdPct)} keyboardType="decimal-pad" onChangeText={num('crowdPct')} />
         <Text className="text-muted">
           Android runs the background check about every 15 minutes at best, not in real time. It can be later when the phone is in battery saver.

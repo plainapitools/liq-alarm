@@ -10,7 +10,8 @@ import { ClusterProvider, useAppCluster } from '@/features/cluster/data-access/c
 import { createClusterProps } from '@/features/cluster/data-access/create-cluster-props'
 import { ShellUiThemeStatusBar } from '@/features/shell/ui/shell-ui-theme-status-bar'
 
-const identity: AppIdentity = { name: 'Liq Alarm', uri: 'liqalarm://app' }
+// One identity for connect, sign-in and transactions. The icon is served at <uri>/icon.png.
+const identity: AppIdentity = { icon: 'icon.png', name: 'Liq Alarm', uri: 'https://liq-alarm-api.vercel.app' }
 const queryClient = new QueryClient()
 const clusterConfig = createClusterProps()
 

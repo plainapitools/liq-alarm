@@ -1,10 +1,9 @@
 import { Account, type SignInPayload, type SolanaClusterId } from '@wallet-ui/react-native-kit'
 
-import * as Linking from 'expo-linking'
 import { WalletSignInSession } from '@/features/wallet/util/create-sign-in-session'
 
-export const APP_DOMAIN = 'app'
-export const APP_URI = Linking.createURL('/')
+export const APP_DOMAIN = 'liq-alarm-api.vercel.app'
+export const APP_URI = 'https://liq-alarm-api.vercel.app'
 export const EXPIRES_AT_SECONDS = 60
 
 export function createSignInPayload({
@@ -30,12 +29,8 @@ export function createSignInPayload({
     nonce: session.nonce,
     notBefore: issuedAt,
     requestId: session.requestId,
-    resources: [createAppResource('/settings'), createAppResource('/tools'), createAppResource('/wallet')].sort(),
     statement,
     uri,
     version: '1',
   }
-}
-function createAppResource(path: string) {
-  return `${APP_URI.replace(/\/$/, '')}${path}`
 }

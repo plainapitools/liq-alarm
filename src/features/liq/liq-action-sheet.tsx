@@ -2,6 +2,7 @@ import { Alert } from 'heroui-native'
 import { Button } from 'heroui-native/button'
 import { Card } from 'heroui-native/card'
 import { useState } from 'react'
+import { useMobileWallet } from '@wallet-ui/react-native-kit'
 import { Modal, Text, View } from 'react-native'
 
 import { formatError } from '@/features/wallet/util/format-error'
@@ -18,6 +19,7 @@ export function LiqActionSheet({
   onClose: () => void
   position: Position | null
 }) {
+  const { signAndSendTransaction } = useMobileWallet()
   const [busy, setBusy] = useState(false)
   const [res, setRes] = useState<{ ok: boolean; text: string } | null>(null)
 
@@ -26,7 +28,7 @@ export function LiqActionSheet({
     setBusy(true)
     setRes(null)
     try {
-      setRes({ ok: true, text: `Sent. Signature: ${await decreasePosition(p, fraction)}` })
+      setRes({ ok: true, text: `Sent. Signature: ${await decreasePosition(p, fraction, signAndSendTransaction)}` })
     } catch (e) {
       setRes({ ok: false, text: formatError(e) })
     } finally {
