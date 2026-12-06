@@ -26,17 +26,20 @@ export function worstMoves(p: Position, m: Market) {
 
 const GREY = '#9CA3AF'
 
-/** Colour and a sentence from the real worst 1h / 24h moves (30 days) vs the distance. Colour and text come from the same rule. */
+/** Colour, level and sentences from the real worst 1h / 24h moves (30 days) vs the distance. Colour and text come from the same rule. */
 export function riskInfo(p: Position, m?: Market | null) {
-  if (!m || m.hourly.length < 24) return { color: GREY, note: '' }
+  if (!m || m.hourly.length < 24) return { color: GREY, h24: null as number | null, level: 'none' as const, note: '', short: '' }
   const w = worstMoves(p, m)
   const d = p.distancePct
   const verb = p.side === 'long' ? 'fell' : 'rose'
+  const word = p.side === 'long' ? 'drop' : 'rise'
   const lead = `In the last 30 days ${p.market} ${verb} ${w.h24.toFixed(1)}% within 24 hours. Your liquidation is ${d.toFixed(1)}% away`
-  if (d < w.h24) return { color: '#EF4444', note: `${lead}, so a move like that would have liquidated you.` }
+  const h24 = w.h24
+  if (d < w.h24)
+    return { color: '#EF4444', h24, level: 'high' as const, note: `${lead}, so a move like that would have liquidated you.`, short: `A ${w.h24.toFixed(1)}% 24h ${word} happened this month. It would have liquidated you.` }
   if (d < 2 * w.h24 || d < 3 * w.h1)
-    return { color: '#F59E0B', note: `${lead}, so you would have survived, but with less than 2x room (worst 1-hour move ${w.h1.toFixed(1)}%).` }
-  return { color: '#22C55E', note: `${lead}, so you would have survived with more than 2x room to spare.` }
+    return { color: '#F59E0B', h24, level: 'mid' as const, note: `${lead}, so you would have survived, but with less than 2x room (worst 1-hour move ${w.h1.toFixed(1)}%).`, short: `You would have survived the worst 24h ${word}, but with under 2x room.` }
+  return { color: '#22C55E', h24, level: 'low' as const, note: `${lead}, so you would have survived with more than 2x room to spare.`, short: `You would have survived the worst 24h ${word} with over 2x room.` }
 }
 
 export function badHourText(p: Position, m: Market) {

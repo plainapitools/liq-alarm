@@ -1,9 +1,9 @@
 import { useMobileWallet } from '@wallet-ui/react-native-kit'
-import { Text } from 'react-native'
+import { Text, View } from 'react-native'
 
 import { LiqEmptyState, LiqWatchCard, TraderChips } from '@/features/liq/liq-watch-card'
 import { useOwner } from '@/features/liq/use-owner'
-import { ShellUiPage } from '@/features/shell/ui/shell-ui-page'
+import { C, Card, Label, Screen } from '@/features/ui/kit'
 import { WalletFeatureConnected } from '@/features/wallet/wallet-feature-connected'
 import { WalletUiConnectButton } from '@/features/wallet/ui/wallet-ui-connect-button'
 
@@ -13,24 +13,19 @@ export function WalletFeatureEntry() {
   const { owner } = useOwner()
 
   return (
-    <ShellUiPage>
-      <Text className="text-base text-neutral-900 dark:text-white">
-        Liq Alarm warns your phone before Jupiter Perps liquidates your position.
-      </Text>
-      <Text className="text-neutral-600 dark:text-neutral-300">
-        It shows how close you are, how often price has moved that far, and where other traders get liquidated.
-      </Text>
-      <Text className="font-semibold text-neutral-900 dark:text-white">Try a live trader (real Jupiter Perps positions):</Text>
-      <TraderChips />
+    <Screen>
+      <View style={{ gap: 8, paddingVertical: 8 }}>
+        <Text style={{ color: C.text, fontSize: 34, fontWeight: '800', letterSpacing: -1, lineHeight: 40 }}>Know before you get liquidated.</Text>
+        <Text style={{ color: C.muted, fontSize: 16, lineHeight: 22 }}>Your phone warns you before Jupiter Perps closes your position.</Text>
+      </View>
+      {account ? <WalletFeatureConnected account={account} wallet={wallet} /> : <WalletUiConnectButton connect={connect}>Connect wallet</WalletUiConnectButton>}
       <LiqEmptyState owner={owner} />
-      {account ? (
-        <WalletFeatureConnected account={account} wallet={wallet} />
-      ) : (
-        <WalletUiConnectButton connect={connect} size="lg">
-          Connect Wallet
-        </WalletUiConnectButton>
-      )}
+      <Card>
+        <Label>Try a live trader</Label>
+        <TraderChips />
+        <Text style={{ color: C.muted, fontSize: 13 }}>Real Jupiter Perps positions, read-only.</Text>
+      </Card>
       <LiqWatchCard />
-    </ShellUiPage>
+    </Screen>
   )
 }

@@ -1,9 +1,6 @@
-import { Button } from 'heroui-native/button'
-import { Card } from 'heroui-native/card'
-import { Input } from 'heroui-native/input'
 import { useEffect, useState } from 'react'
 import { useMobileWallet } from '@wallet-ui/react-native-kit'
-import { Text } from 'react-native'
+import { Switch, Text, View } from 'react-native'
 import { verifyArm } from './api'
 
 import { useAppCluster } from '@/features/cluster/data-access/cluster-provider'
@@ -11,7 +8,7 @@ import { createSignInSession } from '@/features/wallet/util/create-sign-in-sessi
 import { executeWalletSignIn } from '@/features/wallet/util/execute-wallet-sign-in'
 import { ellipsify } from '@/features/wallet/util/ellipsify'
 
-import { ShellUiPage } from '@/features/shell/ui/shell-ui-page'
+import { Badge, Btn, C, Card, Label, Screen, Segmented, T } from '@/features/ui/kit'
 import { alarmOff, isAlarmOn, runCheck, setupAlarm } from './alarm'
 import { LiqAttribution } from './liq-attribution'
 import { useOwner } from './use-owner'
@@ -52,49 +49,72 @@ export function LiqAlarmSettings() {
       setLog(formatError(e))
     }
   }
-  const num = (k: 'thresholdPct' | 'crowdPct') => (t: string) => {
-    const n = parseFloat(t)
-    if (n > 0) $settings.set({ ...s, [k]: n })
+  const toggle = async () => {
+    try {
+      if (on) {
+        await alarmOff()
+        setOn(false)
+        return setLog('Alarm off.')
+      }
+      const st = await setupAlarm()
+      setOn(await isAlarmOn())
+      setLog(st === 'granted' ? '' : 'Notification permission denied.')
+    } catch (e) {
+      setLog(formatError(e))
+    }
   }
 
   return (
-    <ShellUiPage>
-      <Card className="gap-2 p-5">
-        <Text className="text-lg font-bold text-neutral-900 dark:text-white">Arm alarm with your wallet</Text>
-        <Text className="text-muted">Sign a short Sign-In With Solana message. Our server checks the signature, so we know you control this wallet. Nothing is stored, no funds move. Works even with no positions.</Text>
-        {armed ? <Text className="font-semibold text-green-600">{`Alarm armed by ${ellipsify(armed.address)} (signature verified)`}</Text> : null}
-        <Button onPress={arm}>{armed ? 'Sign again' : 'Arm alarm'}</Button>
-      </Card>
-      <Card className="gap-2 p-5">
-        <Text className="text-neutral-900 dark:text-white">Warn me when liquidation is closer than (%)</Text>
-        <Input defaultValue={String(s.thresholdPct)} keyboardType="decimal-pad" onChangeText={num('thresholdPct')} />
-        <Text className="text-neutral-900 dark:text-white">Warn me when price is within (%) of one of the 3 biggest crowd levels</Text>
-        <Input defaultValue={String(s.crowdPct)} keyboardType="decimal-pad" onChangeText={num('crowdPct')} />
-        <Text className="text-muted">
-          Android runs the background check about every 15 minutes at best, not in real time. It can be later when the phone is in battery saver.
+    <Screen title="Alarm">
+      <Card>
+        <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' }}>
+          <View style={{ flex: 1, gap: 6 }}>
+            <Text style={T.h2}>Background alarm</Text>
+            <Text style={{ color: on ? C.green : C.muted, fontSize: 14, fontWeight: '700' }}>{on ? 'On, checks about every 15 min' : 'Off'}</Text>
+          </View>
+          <Switch
+            accessibilityLabel="Background alarm"
+            ios_backgroundColor={C.border}
+            onValueChange={() => void toggle()}
+            style={{ transform: [{ scale: 1.25 }] }}
+            thumbColor={on ? C.text : C.muted}
+            trackColor={{ false: '#273244', true: C.green }}
+            value={on}
+          />
+        </View>
+        {armed ? (
+          <Badge color={C.green} icon="shield-checkmark">{`ARMED  ${ellipsify(armed.address)}`}</Badge>
+        ) : (
+          <Badge color={C.muted} icon="shield-outline">NOT ARMED</Badge>
+        )}
+        <Text style={T.small}>
+          {armed ? 'Signature verified. No funds move.' : 'Arm with one wallet signature. It proves you own the wallet and moves no funds.'}
         </Text>
-        <Text className="text-muted">{owner ? `Watching ${ellipsify(owner)}` : 'Not watching anything yet. Connect a wallet or pick a trader on Home.'}</Text>
-        {on ? <Text className="font-semibold text-green-600">Alarm on (checks about every 15 min)</Text> : null}
-        <Button
-          onPress={async () => {
-            try {
-              if (on) {
-                await alarmOff()
-                setOn(false)
-                return setLog('Alarm off.')
-              }
-              const st = await setupAlarm()
-              setOn(await isAlarmOn())
-              setLog(st === 'granted' ? '' : 'Notification permission denied.')
-            } catch (e) {
-              setLog(formatError(e))
-            }
-          }}
-          variant={on ? 'outline' : 'primary'}
-        >
-          {on ? 'Turn alarm off' : 'Turn alarm on'}
-        </Button>
-        <Button
+        <Btn kind={armed ? 'secondary' : 'primary'} onPress={arm}>
+          {armed ? 'Sign again' : 'Arm alarm'}
+        </Btn>
+      </Card>
+
+      <Card>
+        <View style={{ gap: 4 }}>
+          <Text style={T.h2}>Warn me when liquidation is closer than</Text>
+        </View>
+        <Segmented onChange={(v) => $settings.set({ ...s, thresholdPct: v })} options={[5, 10, 15, 20]} value={s.thresholdPct} />
+        <View style={{ gap: 4, marginTop: 4 }}>
+          <Text style={T.h2}>Crowd alert when price is within</Text>
+          <Text style={T.small}>of one of the 3 biggest crowd levels</Text>
+        </View>
+        <Segmented onChange={(v) => $settings.set({ ...s, crowdPct: v })} options={[1, 3, 5, 10]} value={s.crowdPct} />
+      </Card>
+
+      <Card>
+        <View style={{ gap: 4 }}>
+          <Label>Watching</Label>
+          <Text style={{ color: C.text, fontSize: 15, fontWeight: '600' }}>{owner ? ellipsify(owner) : 'Nothing yet. Connect a wallet or pick a trader on Home.'}</Text>
+        </View>
+        <Btn
+          icon="notifications"
+          kind="secondary"
           onPress={async () => {
             try {
               await setupAlarm()
@@ -105,19 +125,30 @@ export function LiqAlarmSettings() {
               setLog(formatError(e))
             }
           }}
-          variant="outline"
         >
           Test alarm now
-        </Button>
-        {log ? <Text className="text-neutral-700 dark:text-neutral-300">{log}</Text> : null}
+        </Btn>
+        {log ? <Text style={{ color: C.text, fontSize: 14, lineHeight: 20 }}>{log}</Text> : null}
+        <Text style={T.small}>Android runs background checks about every 15 minutes at best, later in battery saver.</Text>
       </Card>
-      <Card className="gap-2 p-5">
-        <Text className="text-neutral-900 dark:text-white">Developer option, off by default. Lets the action sheet build a transaction for a watched (not owned) position, to show the wallet sign sheet in a demo. The wallet cannot sign for an address it does not own.</Text>
-        <Button onPress={() => $settings.set({ ...s, devSign: !s.devSign })} variant={s.devSign ? 'danger' : 'outline'}>
-          {s.devSign ? 'Dev signing (testing only): ON' : 'Dev signing (testing only): off'}
-        </Button>
+
+      <Card>
+        <View style={{ alignItems: 'center', flexDirection: 'row', gap: 12, justifyContent: 'space-between' }}>
+          <View style={{ flex: 1, gap: 4 }}>
+            <Text style={{ color: C.text, fontSize: 15, fontWeight: '700' }}>Dev signing (testing only)</Text>
+            <Text style={T.small}>Lets the sheet build a transaction for a watched position, to demo the wallet sign screen. Off by default.</Text>
+          </View>
+          <Switch
+            accessibilityLabel="Dev signing"
+            onValueChange={(v) => $settings.set({ ...s, devSign: v })}
+            style={{ transform: [{ scale: 1.25 }] }}
+            thumbColor={s.devSign ? C.text : C.muted}
+            trackColor={{ false: '#273244', true: C.red }}
+            value={s.devSign}
+          />
+        </View>
       </Card>
       <LiqAttribution />
-    </ShellUiPage>
+    </Screen>
   )
 }

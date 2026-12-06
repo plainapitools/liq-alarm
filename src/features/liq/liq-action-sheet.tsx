@@ -1,10 +1,9 @@
-import { Alert } from 'heroui-native'
-import { Button } from 'heroui-native/button'
-import { Card } from 'heroui-native/card'
-import { useState } from 'react'
 import { useMobileWallet } from '@wallet-ui/react-native-kit'
-import { Modal, Text, View } from 'react-native'
+import { useState } from 'react'
+import { Modal, Pressable, Text, View } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
+import { Badge, Banner, Btn, C, Stat, T } from '@/features/ui/kit'
 import { formatError } from '@/features/wallet/util/format-error'
 import type { Position } from './api'
 import { px, usd } from './risk'
@@ -20,6 +19,7 @@ export function LiqActionSheet({
   position: Position | null
 }) {
   const { signAndSendTransaction } = useMobileWallet()
+  const insets = useSafeAreaInsets()
   const [busy, setBusy] = useState(false)
   const [res, setRes] = useState<{ ok: boolean; text: string } | null>(null)
 
@@ -41,37 +41,43 @@ export function LiqActionSheet({
   }
 
   return (
-    <Modal animationType="slide" onRequestClose={close} transparent visible={!!p}>
-      <View className="flex-1 justify-end bg-black/60">
-        <Card className="gap-3 rounded-b-none p-5">
-          <Card.Title className="text-xl font-bold">{p ? `${p.market} ${p.side} ${p.leverage.toFixed(1)}x` : ''}</Card.Title>
-          <Card.Description>
-            {p ? `Size ${usd(p.sizeUsd)}, liq ${px(p.liqPrice)}, ${p.distancePct.toFixed(1)}% away. Your wallet shows the exact transaction before you approve.` : ''}
-          </Card.Description>
+    <Modal animationType="slide" navigationBarTranslucent onRequestClose={close} statusBarTranslucent transparent visible={!!p}>
+      <View style={{ backgroundColor: 'rgba(0,0,0,0.65)', flex: 1, justifyContent: 'flex-end' }}>
+        <Pressable accessibilityLabel="Close sheet" onPress={close} style={{ flex: 1 }} />
+        <View style={{ backgroundColor: C.card, borderColor: C.border, borderTopLeftRadius: 28, borderTopRightRadius: 28, borderWidth: 1, gap: 14, padding: 20, paddingBottom: insets.bottom + 20 }}>
+          <View style={{ alignSelf: 'center', backgroundColor: C.border, borderRadius: 3, height: 5, width: 44 }} />
+          <View style={{ alignItems: 'center', flexDirection: 'row', gap: 10 }}>
+            <Text style={{ color: C.text, fontSize: 22, fontWeight: '800' }}>{p ? `Close or reduce ${p.market}` : ''}</Text>
+            {p ? <Badge color={C.accent}>{`${p.side.toUpperCase()} ${p.leverage.toFixed(1)}x`}</Badge> : null}
+          </View>
+          {p ? (
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              <Stat compact label="Size" value={usd(p.sizeUsd)} />
+              <Stat color={C.red} compact label="Liquidation" value={px(p.liqPrice)} />
+              <Stat compact label="Away" value={`${p.distancePct.toFixed(1)}%`} />
+            </View>
+          ) : null}
+          <Text style={T.small}>Your wallet shows the exact transaction before you approve.</Text>
           {!allowed ? (
-            <Text className="text-amber-500">
-              Disabled: you are only watching this address. Connect the wallet that owns the position to act on it.
-            </Text>
+            <Banner color={C.amber} icon="eye-outline">
+              View only. You are watching this address. Connect the wallet that owns the position to act on it.
+            </Banner>
           ) : null}
-          <Button isDisabled={!allowed || busy} onPress={() => void run(1)} variant="danger">
-            {busy ? 'Working...' : 'Close 100%'}
-          </Button>
-          <Button isDisabled={!allowed || busy} onPress={() => void run(0.5)} variant="outline">
+          <Btn busy={busy} disabled={!allowed} kind="danger" onPress={() => void run(1)}>
+            Close 100%
+          </Btn>
+          <Btn disabled={!allowed || busy} kind="secondary" onPress={() => void run(0.5)}>
             Reduce 50%
-          </Button>
+          </Btn>
           {res ? (
-            <Alert status={res.ok ? 'success' : 'danger'}>
-              <Alert.Indicator />
-              <Alert.Content>
-                <Alert.Title>{res.ok ? 'Done' : 'Failed'}</Alert.Title>
-                <Alert.Description>{res.text}</Alert.Description>
-              </Alert.Content>
-            </Alert>
+            <Banner color={res.ok ? C.green : C.red} icon={res.ok ? 'checkmark-circle' : 'alert-circle'}>
+              {`${res.ok ? 'Done. ' : 'Failed. '}${res.text}`}
+            </Banner>
           ) : null}
-          <Button onPress={close} variant="ghost">
+          <Btn kind="ghost" onPress={close}>
             Cancel
-          </Button>
-        </Card>
+          </Btn>
+        </View>
       </View>
     </Modal>
   )

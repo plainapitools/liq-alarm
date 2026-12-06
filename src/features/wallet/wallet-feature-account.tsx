@@ -1,12 +1,10 @@
 import Ionicons from '@expo/vector-icons/Ionicons'
 import { Account } from '@wallet-ui/react-native-kit'
-import { Card } from 'heroui-native/card'
-import { Chip } from 'heroui-native/chip'
 import { useToast } from 'heroui-native/toast'
 import { useState } from 'react'
-import { Pressable, View } from 'react-native'
+import { Pressable, Text, View } from 'react-native'
 
-import { useTheme } from '@/features/shell/data-access/use-theme'
+import { Badge, C, Card } from '@/features/ui/kit'
 import { useGetPrimarySkrDomain } from '@/features/wallet/data-access/use-get-primary-skr-domain'
 import { useHasSeekerGenesisToken } from '@/features/wallet/data-access/use-has-seeker-genesis-token'
 import { ellipsify } from '@/features/wallet/util/ellipsify'
@@ -16,17 +14,13 @@ const WALLET_DISCONNECT_TOAST_ID = 'wallet-disconnect-error'
 
 export function WalletFeatureAccount({ account, disconnect }: { account: Account; disconnect: () => Promise<void> }) {
   const label = account.label ?? 'Mobile wallet'
-  const { tintColor } = useTheme()
   const { toast } = useToast()
   const [isDisconnecting, setIsDisconnecting] = useState(false)
   const { data: skrDomain } = useGetPrimarySkrDomain(account.address)
   const { data: isSeekerVerified } = useHasSeekerGenesisToken(account.address)
 
   async function handleDisconnect() {
-    if (isDisconnecting) {
-      return
-    }
-
+    if (isDisconnecting) return
     setIsDisconnecting(true)
     try {
       toast.hide(WALLET_DISCONNECT_TOAST_ID)
@@ -45,28 +39,26 @@ export function WalletFeatureAccount({ account, disconnect }: { account: Account
   }
 
   return (
-    <Card className="gap-2 p-5">
-      <View className="flex-row items-center gap-2">
-        <Ionicons color={tintColor} name="wallet-outline" size={22} />
-        <Card.Title className="flex-1 text-xl font-bold">{label}</Card.Title>
+    <Card style={{ gap: 10 }}>
+      <View style={{ alignItems: 'center', flexDirection: 'row', gap: 12 }}>
+        <View style={{ alignItems: 'center', backgroundColor: C.cardHi, borderRadius: 14, height: 44, justifyContent: 'center', width: 44 }}>
+          <Ionicons color={C.accent} name="wallet" size={22} />
+        </View>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={{ color: C.text, fontSize: 17, fontWeight: '700' }}>{label}</Text>
+          <Text style={{ color: C.muted, fontSize: 14 }}>{skrDomain ? `${skrDomain} · ${ellipsify(account.address)}` : ellipsify(account.address)}</Text>
+        </View>
         <Pressable
           accessibilityLabel="Disconnect wallet"
           accessibilityRole="button"
-          className="items-center justify-center rounded-full"
           disabled={isDisconnecting}
           onPress={() => void handleDisconnect()}
+          style={{ alignItems: 'center', height: 44, justifyContent: 'center', width: 44 }}
         >
-          <Ionicons color={tintColor} name="power" size={18} />
+          <Ionicons color={C.muted} name="power" size={22} />
         </Pressable>
       </View>
-      <Card.Description className="leading-relaxed">
-        {skrDomain ? `${skrDomain} · ${ellipsify(account.address)}` : ellipsify(account.address)}
-      </Card.Description>
-      {isSeekerVerified ? (
-        <Chip className="self-start" color="success" size="sm" variant="soft">
-          Seeker Genesis Token holder
-        </Chip>
-      ) : null}
+      {isSeekerVerified ? <Badge color={C.green} icon="checkmark-circle">SEEKER GENESIS TOKEN HOLDER</Badge> : null}
     </Card>
   )
 }

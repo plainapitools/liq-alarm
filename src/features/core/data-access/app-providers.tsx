@@ -8,6 +8,7 @@ import type { PropsWithChildren, ReactNode } from 'react'
 
 import { ClusterProvider, useAppCluster } from '@/features/cluster/data-access/cluster-provider'
 import { createClusterProps } from '@/features/cluster/data-access/create-cluster-props'
+import { C } from "@/features/ui/kit"
 import { ShellUiThemeStatusBar } from '@/features/shell/ui/shell-ui-theme-status-bar'
 
 // One identity for connect, sign-in and transactions. The icon is served at <uri>/icon.png.
@@ -34,7 +35,7 @@ function AppWalletProviders({ children }: PropsWithChildren) {
 
   return (
     <MobileWalletProvider cluster={cluster} identity={identity}>
-      <View className="flex-1 bg-white dark:bg-black">
+      <View style={{ backgroundColor: C.bg, flex: 1 }}>
         {children}
         <ShellUiThemeStatusBar />
       </View>

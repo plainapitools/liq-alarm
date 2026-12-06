@@ -5,7 +5,8 @@ import { Tabs } from 'expo-router/js-tabs'
 import '@/features/liq/alarm'
 import * as Notifications from 'expo-notifications'
 import { useRouter } from 'expo-router'
-import { useEffect } from 'react'
+import { useEffect, type ComponentProps } from 'react'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { AppProviders } from '@/features/core/data-access/app-providers'
 import { useTheme } from '@/features/shell/data-access/use-theme'
 
@@ -18,15 +19,10 @@ export default function Layout() {
 }
 
 function AppTabs() {
-  const { backgroundColor, foregroundColor, isDark, mutedColor, tintColor } = useTheme()
+  const { backgroundColor, mutedColor, tintColor } = useTheme()
   const router = useRouter()
   const last = Notifications.useLastNotificationResponse()
-  const header = {
-    headerShown: true,
-    headerStyle: { backgroundColor },
-    headerTintColor: tintColor,
-    headerTitleStyle: { color: foregroundColor },
-  }
+  const insets = useSafeAreaInsets()
 
   // Tapping an alarm opens the confirm sheet for that position.
   useEffect(() => {
@@ -34,58 +30,34 @@ function AppTabs() {
     if (typeof pubkey === 'string') router.navigate({ pathname: '/positions', params: { open: pubkey } })
   }, [last, router])
 
+  const icon = (on: ComponentProps<typeof Ionicons>['name'], off: ComponentProps<typeof Ionicons>['name']) =>
+    function TabIcon({ color, focused }: { color: unknown; focused: boolean }) {
+      return <Ionicons color={color as string} name={focused ? on : off} size={24} />
+    }
+
   return (
     <Tabs
       screenOptions={{
+        animation: 'fade',
         headerShown: false,
         sceneStyle: { backgroundColor },
         tabBarActiveTintColor: tintColor,
         tabBarHideOnKeyboard: true,
         tabBarInactiveTintColor: mutedColor,
+        tabBarLabelStyle: { fontSize: 12, fontWeight: '600' },
         tabBarStyle: {
-          backgroundColor,
-          borderTopColor: isDark ? '#1F2937' : '#E5E7EB',
+          backgroundColor: '#0D121A',
+          borderTopColor: '#1F2937',
+          height: 64 + insets.bottom,
+          paddingBottom: insets.bottom + 6,
+          paddingTop: 8,
         },
       }}
     >
-      <Tabs.Screen
-        name="(wallet)"
-        options={{
-          tabBarIcon: ({ color, focused, size }) => (
-            <Ionicons color={color as string} name={focused ? 'wallet' : 'wallet-outline'} size={size} />
-          ),
-          title: 'Home',
-        }}
-      />
-      <Tabs.Screen
-        name="positions"
-        options={{
-          ...header,
-          tabBarIcon: ({ color, focused, size }) => (
-            <Ionicons color={color as string} name={focused ? 'stats-chart' : 'stats-chart-outline'} size={size} />
-          ),
-          title: 'Positions',
-        }}
-      />
-      <Tabs.Screen
-        name="alarm"
-        options={{
-          ...header,
-          tabBarIcon: ({ color, focused, size }) => (
-            <Ionicons color={color as string} name={focused ? 'alarm' : 'alarm-outline'} size={size} />
-          ),
-          title: 'Alarm',
-        }}
-      />
-      <Tabs.Screen
-        name="settings"
-        options={{
-          tabBarIcon: ({ color, focused, size }) => (
-            <Ionicons color={color as string} name={focused ? 'settings' : 'settings-outline'} size={size} />
-          ),
-          title: 'Settings',
-        }}
-      />
+      <Tabs.Screen name="(wallet)" options={{ tabBarIcon: icon('home', 'home-outline'), title: 'Home' }} />
+      <Tabs.Screen name="positions" options={{ tabBarIcon: icon('analytics', 'analytics-outline'), title: 'Positions' }} />
+      <Tabs.Screen name="alarm" options={{ tabBarIcon: icon('notifications', 'notifications-outline'), title: 'Alarm' }} />
+      <Tabs.Screen name="settings" options={{ tabBarIcon: icon('settings', 'settings-outline'), title: 'Settings' }} />
     </Tabs>
   )
 }
