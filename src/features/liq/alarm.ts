@@ -34,7 +34,7 @@ export async function runCheck(force = false): Promise<string[]> {
       if (!force && Date.now() - (kv.getNumber(key) ?? 0) < REPEAT_MS) continue
       kv.set(key, Date.now())
       await Notifications.scheduleNotificationAsync({
-        content: { body, data: { pubkey: p.pubkey }, title },
+        content: { body, data: { pubkey: p.pubkey }, title: force ? `Test: ${title.replace('from liquidation', 'from liq')}` : title },
         trigger: { channelId: 'liq' },
       })
       sent.push(`${title}. ${body}`)
@@ -43,8 +43,8 @@ export async function runCheck(force = false): Promise<string[]> {
   if (!sent.length) {
     if (!force) return [`${positions.length} position(s) checked, nothing to warn about.`]
     const n = positions.reduce((a, b) => (b.distancePct < a.distancePct ? b : a), positions[0])
-    const title = n ? `${n.market} ${n.side} ${n.distancePct.toFixed(0)}% from liquidation` : 'Test alarm: notifications work'
-    const body = n ? `Test alarm. Alerts at under ${thresholdPct}%. Liq ${px(n.liqPrice)}` : 'No open positions to watch for this wallet.'
+    const title = n ? `Test: ${n.market} ${n.side} ${n.distancePct.toFixed(0)}% from liq` : 'Test: notifications work'
+    const body = n ? `Alerts at under ${thresholdPct}%. Liq ${px(n.liqPrice)}, now ${px(n.markPrice)}` : 'No open positions to watch for this wallet.'
     await Notifications.scheduleNotificationAsync({ content: { body, data: { pubkey: n?.pubkey }, title }, trigger: { channelId: 'liq' } })
     sent.push(`${title}. ${body}`)
   }
@@ -53,7 +53,7 @@ export async function runCheck(force = false): Promise<string[]> {
 
 async function notify(force: boolean, body: string) {
   if (!force) return [body]
-  await Notifications.scheduleNotificationAsync({ content: { body, title: 'Test alarm: notifications work' }, trigger: { channelId: 'liq' } })
+  await Notifications.scheduleNotificationAsync({ content: { body, title: 'Test: notifications work' }, trigger: { channelId: 'liq' } })
   return [body]
 }
 

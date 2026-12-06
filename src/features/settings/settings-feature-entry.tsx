@@ -3,9 +3,9 @@ import Constants from 'expo-constants'
 import * as Notifications from 'expo-notifications'
 import { useMobileWallet } from '@wallet-ui/react-native-kit'
 import { useCallback, useState } from 'react'
-import { Linking, Switch, Text, View } from 'react-native'
+import Ionicons from '@expo/vector-icons/Ionicons'
+import { Linking, Pressable, Switch, Text, View } from 'react-native'
 
-import { LiqAttribution } from '@/features/liq/liq-attribution'
 import { $settings, useSettings } from '@/features/liq/store'
 import { Badge, Btn, C, Card, Collapsible, Label, Row, Screen, T } from '@/features/ui/kit'
 import { ellipsify } from '@/features/wallet/util/ellipsify'
@@ -14,6 +14,7 @@ import packageJson from '../../../package.json'
 export function SettingsFeatureEntry() {
   const { account, connect, disconnect } = useMobileWallet()
   const s = useSettings()
+  const [taps, setTaps] = useState(0)
   const [perm, setPerm] = useState<'granted' | 'denied' | 'ask' | null>(null)
   useFocusEffect(
     useCallback(() => {
@@ -22,7 +23,7 @@ export function SettingsFeatureEntry() {
   )
 
   return (
-    <Screen bell={false} title="Settings">
+    <Screen title="Settings">
       <Card>
         <Label>Wallet</Label>
         <Text style={{ color: C.text, fontSize: 16, fontWeight: '700' }}>{account ? `${account.label ?? 'Wallet'} · ${ellipsify(account.address)}` : 'Not connected'}</Text>
@@ -52,19 +53,27 @@ export function SettingsFeatureEntry() {
         </Btn>
       </Card>
 
-      <Card>
+      <Card style={{ gap: 12 }}>
         <Label>About</Label>
         <Row k="App" v={Constants.expoConfig?.name ?? 'Liq Alarm'} />
-        <Row k="Version" v={packageJson.version} />
+        <Pressable accessibilityHint="Tap 7 times for developer options" onPress={() => setTaps(taps + 1)}>
+          <Row k="Version" v={packageJson.version} />
+        </Pressable>
         <Row k="Network" v="Solana mainnet" />
         <Row k="Positions" v="Jupiter Perps" />
         <Row k="Market data" v="CoinGecko" />
-        <Btn compact kind="ghost" onPress={() => void Linking.openURL('https://github.com/plainapitools/liq-alarm')}>
-          Source code on GitHub
-        </Btn>
+        <Pressable
+          accessibilityRole="link"
+          onPress={() => void Linking.openURL('https://github.com/plainapitools/liq-alarm')}
+          style={{ alignItems: 'center', flexDirection: 'row', gap: 6, minHeight: 44 }}
+        >
+          <Ionicons color={C.accent} name="logo-github" size={20} />
+          <Text style={{ color: C.accent, fontSize: 15, fontWeight: '700', textDecorationLine: 'underline' }}>Source code on GitHub</Text>
+        </Pressable>
         <Text style={T.small}>Watched addresses and alarm settings stay on this phone.</Text>
       </Card>
 
+      {__DEV__ || taps >= 7 ? (
       <Card style={{ gap: 0, paddingVertical: 14 }}>
         <Collapsible flat title="Developer">
           <View style={{ alignItems: 'center', flexDirection: 'row', gap: 12, justifyContent: 'space-between' }}>
@@ -83,7 +92,7 @@ export function SettingsFeatureEntry() {
           </View>
         </Collapsible>
       </Card>
-      <LiqAttribution />
+      ) : null}
     </Screen>
   )
 }

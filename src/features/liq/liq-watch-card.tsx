@@ -7,6 +7,7 @@ import { useState } from 'react'
 import { Pressable, Text, TextInput, View } from 'react-native'
 
 import { Btn, C, Card, Label, Pill, T } from '@/features/ui/kit'
+import { TokenIcon } from '@/features/ui/token-icon'
 import { ellipsify } from '@/features/wallet/util/ellipsify'
 import { getPositions } from './api'
 import { usd } from './risk'
@@ -37,6 +38,7 @@ function TraderRow({ active, address, name, onPress }: { active: boolean; addres
   const q = useQuery({ queryFn: () => getPositions(address), queryKey: ['positions', address], refetchInterval: 60_000 })
   const ps = q.data?.positions ?? []
   const total = ps.reduce((n, p) => n + p.sizeUsd, 0)
+  const markets = [...new Set(ps.map((p) => p.market))]
   const sides = [...new Set(ps.map((p) => p.side))].join('/')
   const desc = q.isLoading ? 'Loading live positions...' : ps.length ? `${ps.map((p) => p.market).join('+')} ${sides}s, ${usd(total)}` : 'No open positions right now'
   const closest = ps.length ? Math.min(...ps.map((p) => p.distancePct)) : null
@@ -45,10 +47,20 @@ function TraderRow({ active, address, name, onPress }: { active: boolean; addres
       accessibilityRole="button"
       accessibilityLabel={`${name}: ${desc}`}
       onPress={onPress}
-      style={({ pressed }) => ({ alignItems: 'center', backgroundColor: active ? C.cardHi : C.bg, borderColor: active ? C.accent : C.border, borderRadius: 16, borderWidth: 1, flexDirection: 'row', gap: 12, minHeight: 64, opacity: pressed ? 0.85 : 1, padding: 12 })}
+      style={({ pressed }) => ({ alignItems: 'center', backgroundColor: C.card, borderColor: active ? C.accent : C.border, borderRadius: 16, borderWidth: 1, flexDirection: 'row', gap: 12, minHeight: 64, opacity: pressed ? 0.85 : 1, padding: 12 })}
     >
-      <View style={{ alignItems: 'center', backgroundColor: C.cardHi, borderRadius: 12, height: 40, justifyContent: 'center', width: 40 }}>
-        <Ionicons color={C.accent} name="person-circle-outline" size={24} />
+      <View style={{ alignItems: 'center', flexDirection: 'row', width: 56 }}>
+        {markets.length ? (
+          markets.map((m, i) => (
+            <View key={m} style={{ marginLeft: i ? -8 : 0 }}>
+              <TokenIcon market={m} size={32} />
+            </View>
+          ))
+        ) : (
+          <View style={{ alignItems: 'center', backgroundColor: C.cardHi, borderRadius: 16, height: 32, justifyContent: 'center', width: 32 }}>
+            <Ionicons color={C.muted} name="person-outline" size={18} />
+          </View>
+        )}
       </View>
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={{ color: C.text, fontSize: 16, fontWeight: '700' }}>{name}</Text>
@@ -56,7 +68,7 @@ function TraderRow({ active, address, name, onPress }: { active: boolean; addres
       </View>
       <View style={{ alignItems: 'flex-end' }}>
         {closest != null ? <Text style={{ color: C.text, fontSize: 15, fontWeight: '800' }}>{`${closest.toFixed(0)}%`}</Text> : null}
-        {closest != null ? <Text style={{ color: C.muted, fontSize: 11 }}>to liq</Text> : <Ionicons color={C.muted} name="chevron-forward" size={20} />}
+        {closest != null ? <Text style={{ color: C.muted, fontSize: 11 }}>from liq</Text> : <Ionicons color={C.muted} name="chevron-forward" size={20} />}
       </View>
     </Pressable>
   )

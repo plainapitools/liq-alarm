@@ -2,7 +2,7 @@ import type { Crowd, CrowdLevel, Market, Position } from './api'
 
 export const usd = (n: number) =>
   n >= 1e9 ? `$${(n / 1e9).toFixed(1)}B` : n >= 1e6 ? `$${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `$${(n / 1e3).toFixed(1)}K` : `$${n.toFixed(0)}`
-export const px = (n: number) => `$${n.toLocaleString('en-US', { maximumFractionDigits: n < 10 ? 4 : 2 })}`
+export const px = (n: number) => `$${n.toLocaleString('en-US', { maximumFractionDigits: n < 10 ? 4 : 2, minimumFractionDigits: 2 })}`
 
 type Candle = { t: number; o: number; h: number; l: number; c: number }
 

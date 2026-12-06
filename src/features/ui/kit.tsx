@@ -1,12 +1,10 @@
 import Ionicons from '@expo/vector-icons/Ionicons'
-import { useRouter } from 'expo-router'
-import { useEffect, useState, type ComponentProps, type PropsWithChildren, type ReactNode } from 'react'
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View, type StyleProp, type ViewStyle } from 'react-native'
-import Animated, { FadeIn, FadeInDown, FadeOut, LinearTransition, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated'
+import { useFocusEffect } from 'expo-router'
+import { useCallback, useEffect, useRef, useState, type ComponentProps, type PropsWithChildren, type ReactNode } from 'react'
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View, type ScrollViewInstance, type StyleProp, type TextStyle, type ViewStyle } from 'react-native'
+import Animated, { Easing, FadeIn, FadeInDown, FadeOut, LinearTransition, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import Svg, { Circle, Path, Rect } from 'react-native-svg'
-
-import { useArmed } from '@/features/liq/store'
+import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg'
 
 // One dark theme. One accent. Red / amber / green are used for risk only.
 export const C = {
@@ -38,12 +36,18 @@ export const T = {
 } as const
 
 /** Scrolling page with the app header (name, bell) built in. An opaque scrim keeps scrolled content out of the status bar. */
-export function Screen({ bell = true, children, onRefresh, sub, title }: PropsWithChildren<{ bell?: boolean; onRefresh?: () => Promise<unknown>; sub?: ReactNode; title?: string }>) {
+export function Screen({ children, onRefresh, resetKey, sub, title }: PropsWithChildren<{ onRefresh?: () => Promise<unknown>; resetKey?: string | null; sub?: ReactNode; title?: string }>) {
   const insets = useSafeAreaInsets()
+  const scroll = useRef<ScrollViewInstance>(null)
+  const top = useCallback(() => scroll.current?.scrollTo({ animated: false, y: 0 }), [])
+  // Always start at the top: when the tab gets focus and when the address changes (a shorter page would otherwise show blank).
+  useFocusEffect(top)
+  useEffect(top, [resetKey, top])
   const [refreshing, setRefreshing] = useState(false)
   return (
     <View style={{ backgroundColor: C.bg, flex: 1 }}>
       <ScrollView
+        ref={scroll}
         contentContainerStyle={{ gap: 16, paddingBottom: 32, paddingHorizontal: 20, paddingTop: insets.top + 12 }}
         keyboardShouldPersistTaps="handled"
         refreshControl={
@@ -56,7 +60,7 @@ export function Screen({ bell = true, children, onRefresh, sub, title }: PropsWi
                 setRefreshing(false)
               }}
               progressBackgroundColor={C.cardHi}
-              progressViewOffset={insets.top}
+              progressViewOffset={insets.top + 48}
               refreshing={refreshing}
               tintColor={C.accent}
             />
@@ -64,7 +68,7 @@ export function Screen({ bell = true, children, onRefresh, sub, title }: PropsWi
         }
         style={{ flex: 1 }}
       >
-        <Header bell={bell} title={title} />
+        <Header title={title} />
         {sub}
         <Animated.View entering={FadeIn.duration(200)} style={{ gap: 16 }}>
           {children}
@@ -85,29 +89,13 @@ function Logo() {
   )
 }
 
-function Header({ bell, title }: { bell: boolean; title?: string }) {
-  const router = useRouter()
-  const armed = useArmed()
+function Header({ title }: { title?: string }) {
   return (
-    <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', minHeight: 44 }}>
-      <View style={{ alignItems: 'center', flexDirection: 'row', gap: 10 }}>
-        <Logo />
-        <Text accessibilityRole="header" style={{ color: C.text, fontSize: 20, fontWeight: '800' }}>
-          {title ?? 'Liq Alarm'}
-        </Text>
-      </View>
-      {bell ? (
-      <Pressable
-        accessibilityLabel="Open alarm settings"
-        accessibilityRole="button"
-        hitSlop={4}
-        onPress={() => router.navigate('/alarm')}
-        style={{ alignItems: 'center', height: 44, justifyContent: 'center', width: 44 }}
-      >
-        <Ionicons color={C.text} name="notifications-outline" size={24} />
-        {armed ? <View style={{ backgroundColor: C.green, borderColor: C.bg, borderRadius: 6, borderWidth: 2, height: 12, position: 'absolute', right: 9, top: 9, width: 12 }} /> : null}
-      </Pressable>
-      ) : null}
+    <View style={{ alignItems: 'center', flexDirection: 'row', gap: 10, minHeight: 44 }}>
+      <Logo />
+      <Text accessibilityRole="header" style={{ color: C.text, fontSize: 20, fontWeight: '800' }}>
+        {title ?? 'Liq Alarm'}
+      </Text>
     </View>
   )
 }
@@ -141,8 +129,8 @@ export function Btn({
   onPress: () => void
   style?: StyleProp<ViewStyle>
 }>) {
-  const bg = { danger: C.red, dangerOutline: 'transparent', ghost: 'transparent', primary: disabled ? C.cardHi : C.accent, secondary: C.cardHi }[kind]
-  const fg = kind === 'ghost' ? C.muted : kind === 'dangerOutline' ? C.red : disabled && kind === 'primary' ? C.muted : C.text
+  const bg = { danger: C.red, dangerOutline: 'transparent', ghost: 'transparent', primary: disabled ? '#2A3347' : C.accent, secondary: C.cardHi }[kind]
+  const fg = kind === 'ghost' ? C.muted : kind === 'dangerOutline' ? C.red : disabled && kind === 'primary' ? '#B4BECE' : C.text
   return (
     <Pressable
       accessibilityRole="button"
@@ -203,13 +191,44 @@ export function Pill({
   )
 }
 
-export function Badge({ children, color, icon }: PropsWithChildren<{ color: string; icon?: IconName }>) {
-  return (
+function Pulse({ children }: PropsWithChildren) {
+  const o = useSharedValue(1)
+  useEffect(() => {
+    o.value = withRepeat(withTiming(0.55, { duration: 900, easing: Easing.inOut(Easing.ease) }), -1, true)
+  }, [o])
+  const st = useAnimatedStyle(() => ({ opacity: o.value }))
+  return <Animated.View style={st}>{children}</Animated.View>
+}
+
+export function Badge({ children, color, icon, pulse }: PropsWithChildren<{ color: string; icon?: IconName; pulse?: boolean }>) {
+  const b = (
     <View style={{ alignItems: 'center', alignSelf: 'flex-start', backgroundColor: color + '24', borderRadius: 8, flexDirection: 'row', gap: 5, paddingHorizontal: 9, paddingVertical: 4 }}>
       {icon ? <Ionicons color={color} name={icon} size={13} /> : null}
       <Text style={{ color, fontSize: 12, fontWeight: '800', letterSpacing: 0.6 }}>{children}</Text>
     </View>
   )
+  return pulse ? <Pulse>{b}</Pulse> : b
+}
+
+/** Number that counts up from its last value (0 on first show). */
+export function CountUp({ decimals = 1, style, suffix = '%', to }: { decimals?: number; style?: StyleProp<TextStyle>; suffix?: string; to: number }) {
+  const [v, setV] = useState(0)
+  const from = useRef(0)
+  useEffect(() => {
+    const a = from.current
+    const t0 = Date.now()
+    let id = 0
+    const step = () => {
+      const k = Math.min(1, (Date.now() - t0) / 800)
+      const n = a + (to - a) * (1 - Math.pow(1 - k, 3))
+      from.current = n
+      setV(n)
+      if (k < 1) id = requestAnimationFrame(step)
+    }
+    id = requestAnimationFrame(step)
+    return () => cancelAnimationFrame(id)
+  }, [to])
+  return <Text style={style}>{`${v.toFixed(decimals)}${suffix}`}</Text>
 }
 
 export function Segmented({ onChange, options, value }: { onChange: (v: number) => void; options: number[]; value: number }) {
@@ -284,24 +303,40 @@ export function Row({ k, v }: { k: string; v: string }) {
   )
 }
 
+/** Grey block with a light band sweeping across it. */
 export function Skeleton({ h, r = 12, w = '100%' }: { h: number; r?: number; w?: number | `${number}%` }) {
-  const o = useSharedValue(0.35)
+  const [bw, setBw] = useState(0)
+  const x = useSharedValue(0)
   useEffect(() => {
-    o.value = withRepeat(withTiming(0.8, { duration: 800 }), -1, true)
-  }, [o])
-  const st = useAnimatedStyle(() => ({ opacity: o.value }))
-  return <Animated.View style={[{ backgroundColor: C.cardHi, borderRadius: r, height: h, width: w }, st]} />
+    x.value = withRepeat(withTiming(1, { duration: 1300, easing: Easing.inOut(Easing.ease) }), -1, false)
+  }, [x])
+  const st = useAnimatedStyle(() => ({ transform: [{ translateX: -140 + x.value * (bw + 140) }] }))
+  return (
+    <View onLayout={(e) => setBw(e.nativeEvent.layout.width)} style={{ backgroundColor: C.cardHi, borderRadius: r, height: h, overflow: 'hidden', width: w }}>
+      <Animated.View style={[{ height: h, width: 140 }, st]}>
+        <Svg height={h} width={140}>
+          <Defs>
+            <LinearGradient id="shim" x1="0" x2="1" y1="0" y2="0">
+              <Stop offset="0" stopColor="#fff" stopOpacity={0} />
+              <Stop offset="0.5" stopColor="#fff" stopOpacity={0.09} />
+              <Stop offset="1" stopColor="#fff" stopOpacity={0} />
+            </LinearGradient>
+          </Defs>
+          <Rect fill="url(#shim)" height={h} width={140} />
+        </Svg>
+      </Animated.View>
+    </View>
+  )
 }
 
-/** Placeholder with the same shape as a position card, so nothing jumps when data arrives. */
+/** Placeholder with the same shape as a collapsed position card, so nothing jumps when data arrives. */
 export function PositionSkeleton() {
   return (
-    <Card style={{ gap: 14, padding: 18 }}>
-      <Skeleton h={26} w="45%" />
-      <Skeleton h={52} w="55%" />
-      <Skeleton h={18} />
-      <Skeleton h={128} />
-      <Skeleton h={58} />
+    <Card style={{ gap: 12, padding: 16 }}>
+      <Skeleton h={26} w="50%" />
+      <Skeleton h={44} w="45%" />
+      <Skeleton h={30} />
+      <Skeleton h={16} w="70%" />
     </Card>
   )
 }

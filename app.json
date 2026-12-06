@@ -1,6 +1,6 @@
 {
   "expo": {
-    "version": "1.2.0",
+    "version": "1.3.0",
     "android": {
       "adaptiveIcon": {
         "backgroundColor": "#0A0E14",
@@ -20,7 +20,7 @@
           "data": [{ "host": "liq-alarm-api.vercel.app", "pathPrefix": "/.well-known/app-link", "scheme": "https" }]
         }
       ],
-      "versionCode": 5,
+      "versionCode": 6,
       "predictiveBackGestureEnabled": false
     },
     "experiments": {
