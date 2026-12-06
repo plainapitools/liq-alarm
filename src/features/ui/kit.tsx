@@ -37,37 +37,41 @@ export const T = {
   small: { color: C.muted, fontSize: 13, lineHeight: 18 },
 } as const
 
-/** Scrolling page with the app header (name, bell) built in. */
-export function Screen({ children, onRefresh, title }: PropsWithChildren<{ onRefresh?: () => Promise<unknown>; title?: string }>) {
+/** Scrolling page with the app header (name, bell) built in. An opaque scrim keeps scrolled content out of the status bar. */
+export function Screen({ bell = true, children, onRefresh, sub, title }: PropsWithChildren<{ bell?: boolean; onRefresh?: () => Promise<unknown>; sub?: ReactNode; title?: string }>) {
   const insets = useSafeAreaInsets()
   const [refreshing, setRefreshing] = useState(false)
   return (
-    <ScrollView
-      refreshControl={
-        onRefresh ? (
-          <RefreshControl
-            colors={[C.accent]}
-            onRefresh={async () => {
-              setRefreshing(true)
-              await onRefresh().catch(() => {})
-              setRefreshing(false)
-            }}
-            progressBackgroundColor={C.cardHi}
-            progressViewOffset={insets.top}
-            refreshing={refreshing}
-            tintColor={C.accent}
-          />
-        ) : undefined
-      }
-      contentContainerStyle={{ gap: 16, paddingBottom: 32, paddingHorizontal: 20, paddingTop: insets.top + 12 }}
-      keyboardShouldPersistTaps="handled"
-      style={{ backgroundColor: C.bg, flex: 1 }}
-    >
-      <Header title={title} />
-      <Animated.View entering={FadeIn.duration(250)} style={{ gap: 16 }}>
-        {children}
-      </Animated.View>
-    </ScrollView>
+    <View style={{ backgroundColor: C.bg, flex: 1 }}>
+      <ScrollView
+        contentContainerStyle={{ gap: 16, paddingBottom: 32, paddingHorizontal: 20, paddingTop: insets.top + 12 }}
+        keyboardShouldPersistTaps="handled"
+        refreshControl={
+          onRefresh ? (
+            <RefreshControl
+              colors={[C.accent]}
+              onRefresh={async () => {
+                setRefreshing(true)
+                await onRefresh().catch(() => {})
+                setRefreshing(false)
+              }}
+              progressBackgroundColor={C.cardHi}
+              progressViewOffset={insets.top}
+              refreshing={refreshing}
+              tintColor={C.accent}
+            />
+          ) : undefined
+        }
+        style={{ flex: 1 }}
+      >
+        <Header bell={bell} title={title} />
+        {sub}
+        <Animated.View entering={FadeIn.duration(200)} style={{ gap: 16 }}>
+          {children}
+        </Animated.View>
+      </ScrollView>
+      <View pointerEvents="none" style={{ backgroundColor: C.bg, height: insets.top, left: 0, position: 'absolute', right: 0, top: 0 }} />
+    </View>
   )
 }
 
@@ -81,7 +85,7 @@ function Logo() {
   )
 }
 
-function Header({ title }: { title?: string }) {
+function Header({ bell, title }: { bell: boolean; title?: string }) {
   const router = useRouter()
   const armed = useArmed()
   return (
@@ -92,6 +96,7 @@ function Header({ title }: { title?: string }) {
           {title ?? 'Liq Alarm'}
         </Text>
       </View>
+      {bell ? (
       <Pressable
         accessibilityLabel="Open alarm settings"
         accessibilityRole="button"
@@ -102,6 +107,7 @@ function Header({ title }: { title?: string }) {
         <Ionicons color={C.text} name="notifications-outline" size={24} />
         {armed ? <View style={{ backgroundColor: C.green, borderColor: C.bg, borderRadius: 6, borderWidth: 2, height: 12, position: 'absolute', right: 9, top: 9, width: 12 }} /> : null}
       </Pressable>
+      ) : null}
     </View>
   )
 }
@@ -116,10 +122,11 @@ export function Card({ children, style }: PropsWithChildren<{ style?: StyleProp<
 
 export const Label = ({ children }: PropsWithChildren) => <Text style={T.label}>{children}</Text>
 
-type BtnKind = 'primary' | 'secondary' | 'danger' | 'ghost'
+type BtnKind = 'primary' | 'secondary' | 'danger' | 'dangerOutline' | 'ghost'
 export function Btn({
   busy,
   children,
+  compact,
   disabled,
   icon,
   kind = 'primary',
@@ -127,14 +134,15 @@ export function Btn({
   style,
 }: PropsWithChildren<{
   busy?: boolean
+  compact?: boolean
   disabled?: boolean
   icon?: IconName
   kind?: BtnKind
   onPress: () => void
   style?: StyleProp<ViewStyle>
 }>) {
-  const bg = { danger: C.red, ghost: 'transparent', primary: C.accent, secondary: C.cardHi }[kind]
-  const fg = kind === 'ghost' ? C.muted : C.text
+  const bg = { danger: C.red, dangerOutline: 'transparent', ghost: 'transparent', primary: disabled ? C.cardHi : C.accent, secondary: C.cardHi }[kind]
+  const fg = kind === 'ghost' ? C.muted : kind === 'dangerOutline' ? C.red : disabled && kind === 'primary' ? C.muted : C.text
   return (
     <Pressable
       accessibilityRole="button"
@@ -145,15 +153,16 @@ export function Btn({
         {
           alignItems: 'center',
           backgroundColor: bg,
-          borderColor: kind === 'secondary' ? C.border : 'transparent',
+          borderColor: kind === 'secondary' ? C.border : kind === 'dangerOutline' ? C.red : 'transparent',
           borderRadius: 14,
           borderWidth: 1,
           flexDirection: 'row',
           gap: 8,
           justifyContent: 'center',
-          minHeight: 52,
-          opacity: disabled ? 0.4 : pressed ? 0.85 : 1,
+          minHeight: compact ? 46 : 52,
+          opacity: disabled ? (kind === 'primary' ? 1 : 0.4) : pressed ? 0.85 : 1,
           paddingHorizontal: 18,
+          transform: [{ scale: pressed ? 0.98 : 1 }],
         },
         style,
       ]}
@@ -233,7 +242,7 @@ export function Banner({ children, color, icon }: { children: ReactNode; color: 
   )
 }
 
-export function Collapsible({ children, title }: PropsWithChildren<{ title: string }>) {
+export function Collapsible({ children, flat, title }: PropsWithChildren<{ flat?: boolean; title: string }>) {
   const [open, setOpen] = useState(false)
   return (
     <Animated.View layout={LinearTransition.duration(200)}>
@@ -241,7 +250,7 @@ export function Collapsible({ children, title }: PropsWithChildren<{ title: stri
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
         onPress={() => setOpen(!open)}
-        style={{ alignItems: 'center', borderColor: C.border, borderTopWidth: 1, flexDirection: 'row', justifyContent: 'space-between', minHeight: 48, paddingTop: 4 }}
+        style={{ alignItems: 'center', borderColor: C.border, borderTopWidth: flat ? 0 : 1, flexDirection: 'row', justifyContent: 'space-between', minHeight: 44, paddingTop: flat ? 0 : 2 }}
       >
         <Text style={{ color: C.text, fontSize: 15, fontWeight: '700' }}>{title}</Text>
         <Ionicons color={C.muted} name={open ? 'chevron-up' : 'chevron-down'} size={20} />
@@ -257,7 +266,7 @@ export function Collapsible({ children, title }: PropsWithChildren<{ title: stri
 
 export function Stat({ color, compact, label, value }: { color?: string; compact?: boolean; label: string; value: string }) {
   return (
-    <View style={{ backgroundColor: C.bg, borderColor: C.border, borderRadius: 14, borderWidth: 1, flexBasis: compact ? 0 : '47%', flexGrow: 1, gap: 4, padding: 12 }}>
+    <View style={{ backgroundColor: C.bg, borderColor: C.border, borderRadius: 14, borderWidth: 1, flexBasis: compact ? 0 : '47%', flexGrow: 1, gap: 2, padding: compact ? 10 : 12 }}>
       <Text style={T.label}>{label}</Text>
       <Text adjustsFontSizeToFit minimumFontScale={0.7} numberOfLines={1} style={{ color: color ?? C.text, fontSize: compact ? 16 : 18, fontWeight: '700' }}>
         {value}
@@ -287,12 +296,36 @@ export function Skeleton({ h, r = 12, w = '100%' }: { h: number; r?: number; w?:
 /** Placeholder with the same shape as a position card, so nothing jumps when data arrives. */
 export function PositionSkeleton() {
   return (
-    <Card style={{ gap: 16, padding: 20 }}>
-      <Skeleton h={28} w="50%" />
-      <Skeleton h={60} w="55%" />
-      <Skeleton h={20} />
-      <Skeleton h={134} />
-      <Skeleton h={120} />
+    <Card style={{ gap: 14, padding: 18 }}>
+      <Skeleton h={26} w="45%" />
+      <Skeleton h={52} w="55%" />
+      <Skeleton h={18} />
+      <Skeleton h={128} />
+      <Skeleton h={58} />
     </Card>
   )
+}
+
+export function EmptyState({ children, icon, text, title }: PropsWithChildren<{ icon: IconName; text: string; title: string }>) {
+  return (
+    <Card style={{ alignItems: 'center', gap: 12, paddingVertical: 32 }}>
+      <View style={{ alignItems: 'center', backgroundColor: C.cardHi, borderRadius: 40, height: 80, justifyContent: 'center', width: 80 }}>
+        <Ionicons color={C.accent} name={icon} size={38} />
+      </View>
+      <Text style={{ color: C.text, fontSize: 20, fontWeight: '800', textAlign: 'center' }}>{title}</Text>
+      <Text style={{ color: C.muted, fontSize: 15, lineHeight: 21, textAlign: 'center' }}>{text}</Text>
+      <View style={{ alignSelf: 'stretch', gap: 10, marginTop: 8 }}>{children}</View>
+    </Card>
+  )
+}
+
+/** "Updated 12s ago", ticks every second. */
+export function UpdatedAgo({ at }: { at: number }) {
+  const [, tick] = useState(0)
+  useEffect(() => {
+    const i = setInterval(() => tick((n) => n + 1), 1000)
+    return () => clearInterval(i)
+  }, [])
+  const s = Math.max(0, Math.round((Date.now() - at) / 1000))
+  return <Text style={T.small}>{at ? `Updated ${s < 90 ? `${s}s` : `${Math.round(s / 60)} min`} ago` : ''}</Text>
 }

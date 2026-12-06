@@ -4,7 +4,7 @@ import * as TaskManager from 'expo-task-manager'
 
 import { getCrowd, getPositions } from './api'
 import { $alarmOwner, $settings, kv } from './store'
-import { crowdBetween, crowdSentence, px, topCrowd } from './risk'
+import { crowdBetween, px, topCrowd, usd } from './risk'
 
 const TASK = 'liq-alarm-check'
 const REPEAT_MS = 6 * 3600_000 // don't repeat the same alert within 6h (background runs only)
@@ -16,45 +16,44 @@ Notifications.setNotificationHandler({
 /** Runs one check against the owner we last looked at. force=true skips the repeat guard (Test button). */
 export async function runCheck(force = false): Promise<string[]> {
   const owner = $alarmOwner.get()
-  if (!owner) return notify(force, 'Test: notifications work. Pick a wallet or a trader first, then I can watch real positions.')
+  if (!owner) return notify(force, 'Pick a wallet or a trader first, then I can watch real positions.')
   const { thresholdPct, crowdPct } = $settings.get()
   const { positions } = await getPositions(owner)
   const sent: string[] = []
   for (const p of positions) {
-    const alerts: string[] = []
+    const alerts: [string, string][] = []
     if (p.distancePct < thresholdPct)
-      alerts.push(`${p.market} ${p.side} is ${p.distancePct.toFixed(1)}% from liquidation (liq ${px(p.liqPrice)}, mark ${px(p.markPrice)}).`)
+      alerts.push([`${p.market} ${p.side} ${p.distancePct.toFixed(0)}% from liquidation`, `Liq ${px(p.liqPrice)}, now ${px(p.markPrice)}`])
     const crowd = await getCrowd(p.market).catch(() => null)
     // "Big" is relative: one of the 3 biggest clusters on this side for the market.
     const top = crowd ? topCrowd(p, crowd) : []
     const near = crowd && crowdBetween(p, crowd).find((l) => top.some((t) => t.price === l.price) && Math.abs(l.distancePct) <= crowdPct)
-    if (near) alerts.push(`${crowdSentence(p, near)}, before your liquidation at ${px(p.liqPrice)}.`)
-    for (const body of alerts) {
-      const key = `sent:${p.pubkey}:${body.slice(0, 12)}`
+    if (near) alerts.push([`${p.market}: ${usd(near.usd)} liquidates at ${px(near.price)}`, `Crowd ahead of your ${px(p.liqPrice)} liquidation`])
+    for (const [title, body] of alerts) {
+      const key = `sent:${p.pubkey}:${title.slice(0, 24)}`
       if (!force && Date.now() - (kv.getNumber(key) ?? 0) < REPEAT_MS) continue
       kv.set(key, Date.now())
       await Notifications.scheduleNotificationAsync({
-        content: { body, data: { pubkey: p.pubkey }, title: 'Liq Alarm' },
+        content: { body, data: { pubkey: p.pubkey }, title },
         trigger: { channelId: 'liq' },
       })
-      sent.push(body)
+      sent.push(`${title}. ${body}`)
     }
   }
   if (!sent.length) {
     if (!force) return [`${positions.length} position(s) checked, nothing to warn about.`]
     const n = positions.reduce((a, b) => (b.distancePct < a.distancePct ? b : a), positions[0])
-    const body = n
-      ? `Test: nearest position is ${n.market} ${n.side}, ${n.distancePct.toFixed(1)}% from liquidation (your threshold ${thresholdPct}%)`
-      : 'Test: notifications work. No open Jupiter Perps positions for this wallet to watch.'
-    await Notifications.scheduleNotificationAsync({ content: { body, data: { pubkey: n?.pubkey }, title: 'Liq Alarm' }, trigger: { channelId: 'liq' } })
-    sent.push(body)
+    const title = n ? `${n.market} ${n.side} ${n.distancePct.toFixed(0)}% from liquidation` : 'Test alarm: notifications work'
+    const body = n ? `Test alarm. Alerts at under ${thresholdPct}%. Liq ${px(n.liqPrice)}` : 'No open positions to watch for this wallet.'
+    await Notifications.scheduleNotificationAsync({ content: { body, data: { pubkey: n?.pubkey }, title }, trigger: { channelId: 'liq' } })
+    sent.push(`${title}. ${body}`)
   }
   return sent
 }
 
 async function notify(force: boolean, body: string) {
   if (!force) return [body]
-  await Notifications.scheduleNotificationAsync({ content: { body, title: 'Liq Alarm' }, trigger: { channelId: 'liq' } })
+  await Notifications.scheduleNotificationAsync({ content: { body, title: 'Test alarm: notifications work' }, trigger: { channelId: 'liq' } })
   return [body]
 }
 

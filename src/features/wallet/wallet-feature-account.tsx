@@ -53,9 +53,9 @@ export function WalletFeatureAccount({ account, disconnect }: { account: Account
           accessibilityRole="button"
           disabled={isDisconnecting}
           onPress={() => void handleDisconnect()}
-          style={{ alignItems: 'center', height: 44, justifyContent: 'center', width: 44 }}
+          style={{ alignItems: 'center', height: 44, justifyContent: 'center', paddingHorizontal: 6 }}
         >
-          <Ionicons color={C.muted} name="power" size={22} />
+          <Text style={{ color: C.muted, fontSize: 14, fontWeight: '600' }}>Disconnect</Text>
         </Pressable>
       </View>
       {isSeekerVerified ? <Badge color={C.green} icon="checkmark-circle">SEEKER GENESIS TOKEN HOLDER</Badge> : null}

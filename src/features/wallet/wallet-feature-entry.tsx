@@ -1,29 +1,40 @@
 import { useMobileWallet } from '@wallet-ui/react-native-kit'
+import { useRouter } from 'expo-router'
 import { Text, View } from 'react-native'
 
-import { LiqEmptyState, LiqWatchCard, TraderChips } from '@/features/liq/liq-watch-card'
-import { useOwner } from '@/features/liq/use-owner'
+import { LiqWatchCard, TraderChips } from '@/features/liq/liq-watch-card'
+import { $selected } from '@/features/liq/store'
 import { C, Card, Label, Screen } from '@/features/ui/kit'
 import { WalletFeatureConnected } from '@/features/wallet/wallet-feature-connected'
 import { WalletUiConnectButton } from '@/features/wallet/ui/wallet-ui-connect-button'
 
 export function WalletFeatureEntry() {
   const wallet = useMobileWallet()
+  const router = useRouter()
   const { account, connect } = wallet
-  const { owner } = useOwner()
 
   return (
     <Screen>
-      <View style={{ gap: 8, paddingVertical: 8 }}>
-        <Text style={{ color: C.text, fontSize: 34, fontWeight: '800', letterSpacing: -1, lineHeight: 40 }}>Know before you get liquidated.</Text>
-        <Text style={{ color: C.muted, fontSize: 16, lineHeight: 22 }}>Your phone warns you before Jupiter Perps closes your position.</Text>
+      <View style={{ gap: 8, paddingVertical: 4 }}>
+        <Text style={{ color: C.text, fontSize: 30, fontWeight: '800', letterSpacing: -0.8, lineHeight: 36 }}>Don't get liquidated in your sleep.</Text>
+        <Text style={{ color: C.muted, fontSize: 15, lineHeight: 21 }}>Liq Alarm watches your Jupiter Perps positions and alerts you before liquidation.</Text>
       </View>
-      {account ? <WalletFeatureConnected account={account} wallet={wallet} /> : <WalletUiConnectButton connect={connect}>Connect wallet</WalletUiConnectButton>}
-      <LiqEmptyState owner={owner} />
+      {account ? (
+        <WalletFeatureConnected account={account} wallet={wallet} />
+      ) : (
+        <WalletUiConnectButton
+          connect={async () => {
+            await connect()
+            $selected.set(null)
+            router.navigate('/positions')
+          }}
+        >
+          Connect wallet
+        </WalletUiConnectButton>
+      )}
       <Card>
         <Label>Try a live trader</Label>
         <TraderChips />
-        <Text style={{ color: C.muted, fontSize: 13 }}>Real Jupiter Perps positions, read-only.</Text>
       </Card>
       <LiqWatchCard />
     </Screen>

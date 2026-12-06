@@ -1,4 +1,5 @@
 import { useMobileWallet } from '@wallet-ui/react-native-kit'
+import { useRouter } from 'expo-router'
 import { useState } from 'react'
 import { Modal, Pressable, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -8,6 +9,7 @@ import { formatError } from '@/features/wallet/util/format-error'
 import type { Position } from './api'
 import { px, usd } from './risk'
 import { decreasePosition } from './sign'
+import { $selected } from './store'
 
 export function LiqActionSheet({
   allowed,
@@ -18,7 +20,8 @@ export function LiqActionSheet({
   onClose: () => void
   position: Position | null
 }) {
-  const { signAndSendTransaction } = useMobileWallet()
+  const { account, signAndSendTransaction } = useMobileWallet()
+  const router = useRouter()
   const insets = useSafeAreaInsets()
   const [busy, setBusy] = useState(false)
   const [res, setRes] = useState<{ ok: boolean; text: string } | null>(null)
@@ -54,21 +57,35 @@ export function LiqActionSheet({
             <View style={{ flexDirection: 'row', gap: 10 }}>
               <Stat compact label="Size" value={usd(p.sizeUsd)} />
               <Stat color={C.red} compact label="Liquidation" value={px(p.liqPrice)} />
-              <Stat compact label="Away" value={`${p.distancePct.toFixed(1)}%`} />
+              <Stat compact label="To liq" value={`${p.distancePct.toFixed(1)}%`} />
             </View>
           ) : null}
           <Text style={T.small}>Your wallet shows the exact transaction before you approve.</Text>
           {!allowed ? (
-            <Banner color={C.amber} icon="eye-outline">
-              View only. You are watching this address. Connect the wallet that owns the position to act on it.
-            </Banner>
-          ) : null}
-          <Btn busy={busy} disabled={!allowed} kind="danger" onPress={() => void run(1)}>
-            Close 100%
-          </Btn>
-          <Btn disabled={!allowed || busy} kind="secondary" onPress={() => void run(0.5)}>
-            Reduce 50%
-          </Btn>
+            <>
+              <Banner color={C.amber} icon="eye-outline">
+                View only. You are watching this address, so only its owner can close it.
+              </Banner>
+              <Btn
+                onPress={() => {
+                  close()
+                  if (account) $selected.set(null)
+                  else router.navigate('/')
+                }}
+              >
+                {account ? 'Switch to my wallet' : 'Connect wallet to act'}
+              </Btn>
+            </>
+          ) : (
+            <>
+              <Btn busy={busy} kind="danger" onPress={() => void run(1)}>
+                Close 100%
+              </Btn>
+              <Btn disabled={busy} kind="secondary" onPress={() => void run(0.5)}>
+                Reduce 50%
+              </Btn>
+            </>
+          )}
           {res ? (
             <Banner color={res.ok ? C.green : C.red} icon={res.ok ? 'checkmark-circle' : 'alert-circle'}>
               {`${res.ok ? 'Done. ' : 'Failed. '}${res.text}`}

@@ -1,23 +1,88 @@
+import { useFocusEffect } from 'expo-router'
 import Constants from 'expo-constants'
-import { Text } from 'react-native'
+import * as Notifications from 'expo-notifications'
+import { useMobileWallet } from '@wallet-ui/react-native-kit'
+import { useCallback, useState } from 'react'
+import { Linking, Switch, Text, View } from 'react-native'
 
 import { LiqAttribution } from '@/features/liq/liq-attribution'
-import { C, Card, Row, Screen, T } from '@/features/ui/kit'
+import { $settings, useSettings } from '@/features/liq/store'
+import { Badge, Btn, C, Card, Collapsible, Label, Row, Screen, T } from '@/features/ui/kit'
+import { ellipsify } from '@/features/wallet/util/ellipsify'
 import packageJson from '../../../package.json'
 
 export function SettingsFeatureEntry() {
+  const { account, connect, disconnect } = useMobileWallet()
+  const s = useSettings()
+  const [perm, setPerm] = useState<'granted' | 'denied' | 'ask' | null>(null)
+  useFocusEffect(
+    useCallback(() => {
+      Notifications.getPermissionsAsync().then((p) => setPerm(p.granted ? 'granted' : p.canAskAgain ? 'ask' : 'denied'))
+    }, []),
+  )
+
   return (
-    <Screen title="Settings">
+    <Screen bell={false} title="Settings">
       <Card>
+        <Label>Wallet</Label>
+        <Text style={{ color: C.text, fontSize: 16, fontWeight: '700' }}>{account ? `${account.label ?? 'Wallet'} · ${ellipsify(account.address)}` : 'Not connected'}</Text>
+        {account ? (
+          <Btn compact kind="secondary" onPress={() => void disconnect()}>
+            Disconnect wallet
+          </Btn>
+        ) : (
+          <Btn compact onPress={() => void connect()}>
+            Connect wallet
+          </Btn>
+        )}
+      </Card>
+
+      <Card>
+        <Label>Notifications</Label>
+        {perm ? (
+          <Badge color={perm === 'granted' ? C.green : C.amber} icon={perm === 'granted' ? 'checkmark-circle' : 'alert-circle'}>
+            {perm === 'granted' ? 'ALLOWED' : perm === 'ask' ? 'NOT ASKED YET' : 'BLOCKED'}
+          </Badge>
+        ) : null}
+        <Text style={T.small}>
+          {perm === 'granted' ? 'Alarm alerts can reach your lock screen.' : 'Turn the alarm on from the Alarm tab to be asked, or change it in system settings.'}
+        </Text>
+        <Btn compact kind="secondary" onPress={() => void Linking.openSettings()}>
+          Open system settings
+        </Btn>
+      </Card>
+
+      <Card>
+        <Label>About</Label>
         <Row k="App" v={Constants.expoConfig?.name ?? 'Liq Alarm'} />
         <Row k="Version" v={packageJson.version} />
         <Row k="Network" v="Solana mainnet" />
         <Row k="Positions" v="Jupiter Perps" />
         <Row k="Market data" v="CoinGecko" />
+        <Btn compact kind="ghost" onPress={() => void Linking.openURL('https://github.com/plainapitools/liq-alarm')}>
+          Source code on GitHub
+        </Btn>
+        <Text style={T.small}>Watched addresses and alarm settings stay on this phone.</Text>
       </Card>
-      <Text style={[T.small, { paddingHorizontal: 4 }]}>
-        Liq Alarm stores nothing about you on a server. Watched addresses and alarm settings stay on this phone.
-      </Text>
+
+      <Card style={{ gap: 0, paddingVertical: 14 }}>
+        <Collapsible flat title="Developer">
+          <View style={{ alignItems: 'center', flexDirection: 'row', gap: 12, justifyContent: 'space-between' }}>
+            <View style={{ flex: 1, gap: 4 }}>
+              <Text style={{ color: C.text, fontSize: 15, fontWeight: '700' }}>Dev signing (testing only)</Text>
+              <Text style={T.small}>Lets the Close sheet build a transaction for a watched position, to demo the wallet sign screen. Off by default.</Text>
+            </View>
+            <Switch
+              accessibilityLabel="Dev signing"
+              onValueChange={(v) => $settings.set({ ...s, devSign: v })}
+              style={{ transform: [{ scale: 1.3 }] }}
+              thumbColor={s.devSign ? C.text : C.muted}
+              trackColor={{ false: '#273244', true: C.red }}
+              value={s.devSign}
+            />
+          </View>
+        </Collapsible>
+      </Card>
       <LiqAttribution />
     </Screen>
   )

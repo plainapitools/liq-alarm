@@ -1,18 +1,23 @@
 import { useState } from 'react'
-import { Text, View } from 'react-native'
-import Svg, { Circle, G, Line, Rect, Text as SvgText } from 'react-native-svg'
+import { View } from 'react-native'
+import Svg, { Circle, Defs, G, Line, LinearGradient, Rect, Stop, Text as SvgText } from 'react-native-svg'
 
 import type { CrowdLevel, Position } from '@/features/liq/api'
 import { px, usd } from '@/features/liq/risk'
 import { C } from './kit'
 
-const PAD = 22
+const PAD = 14
+const CYAN = '#5EEAD4'
+const Y = 84 // track centre
+
+type Bar = { usd: number; x: number }
 
 /**
- * Horizontal price axis (low price left, high price right).
- * Mark price dot, liquidation line, crowd liquidation bubbles sized by $, and a bracket from the mark
- * showing the worst 24h move in the risky direction (real 30-day hourly candles). If the bracket passes
- * the liquidation line, a normal bad day reaches liquidation.
+ * One price axis (low price left, high price right).
+ * Neutral slate track. Red fades in only between "Now" and the liquidation line.
+ * Cyan bars above the track = other traders' liquidations (taller = more $, bars within 8 px merge).
+ * Dashed line = the worst 24h move in the risky direction (real 30-day hourly candles): if it sits at or past
+ * the red line, a normal bad day reaches liquidation.
  */
 export function PriceTrack({ color, levels, p, worst24 }: { color: string; levels: CrowdLevel[]; p: Position; worst24: number | null }) {
   const [w, setW] = useState(0)
@@ -25,77 +30,78 @@ export function PriceTrack({ color, levels, p, worst24 }: { color: string; level
   const xm = x(p.markPrice)
   const xl = x(p.liqPrice)
   const xe = end == null ? xm : x(end)
-  const maxUsd = Math.max(1, ...levels.map((l) => l.usd))
-  const gap = Math.abs(xm - xl)
-  const stagger = gap < 130
-  const H = stagger ? 168 : 134
-  const Y = 74
-  const crossed = end != null && (long ? end <= p.liqPrice : end >= p.liqPrice)
   const left = xl < xm
-  const anchor = (isLeft: boolean) => (isLeft ? 'start' : 'end')
-  const labelX = (v: number, isLeft: boolean) => Math.min(w - 4, Math.max(4, isLeft ? v - 2 : v + 2))
-  const zoneX = left ? 6 : xl
-  const zoneW = left ? Math.max(0, xl - 6) : Math.max(0, w - 6 - xl)
-  const bx = Math.min(w - 70, Math.max(70, (xm + xe) / 2))
+
+  // merge crowd levels that would touch
+  const bars: Bar[] = []
+  for (const l of [...levels].sort((a, b) => x(a.price) - x(b.price))) {
+    const lx = x(l.price)
+    const last = bars[bars.length - 1]
+    if (last && lx - last.x < 8) {
+      const t = last.usd + l.usd
+      last.x = (last.x * last.usd + lx * l.usd) / t
+      last.usd = t
+    } else bars.push({ usd: l.usd, x: lx })
+  }
+  const maxUsd = Math.max(1, ...bars.map((b) => b.usd))
+  const big = bars.reduce<Bar | null>((a, b) => (!a || b.usd > a.usd ? b : a), null)
+  const barH = (u: number) => 10 + 30 * Math.sqrt(u / maxUsd)
+
+  const clampMid = (v: number, half: number) => Math.min(w - half, Math.max(half, v))
+  const dashLabel = `Worst 24h ${long ? '-' : '+'}${worst24?.toFixed(1)}%`
+  const H = 128
+  const liqText = `Liq ${px(p.liqPrice)}`
+  const nowText = `Now ${px(p.markPrice)}`
+  const leftText = left ? liqText : nowText
+  const rightText = left ? nowText : liqText
+  const cw = 8.4
+  const pinned = Math.min(xl, xm) + leftText.length * cw + 10 > Math.max(xl, xm) - rightText.length * cw
+  const lx = pinned ? 2 : Math.max(2, Math.min(xl, xm))
+  const rx = pinned ? w - 2 : Math.min(w - 2, Math.max(xl, xm))
 
   return (
     <View onLayout={(e) => setW(e.nativeEvent.layout.width)}>
       {w > 0 ? (
         <Svg height={H} width={w}>
-          {/* danger zone: beyond liquidation */}
-          {zoneW > 6 ? (
-            <G>
-              <Rect fill={C.red} height={40} opacity={0.14} rx={8} width={zoneW} x={zoneX} y={Y - 20} />
-              {zoneW > 78 ? (
-                <SvgText fill={C.red} fontSize={9} fontWeight="800" letterSpacing={0.8} opacity={0.8} textAnchor="middle" x={zoneX + zoneW / 2 - 2} y={Y + 3}>
-                  LIQUIDATED
-                </SvgText>
-              ) : null}
-            </G>
+          <Defs>
+            <LinearGradient gradientUnits="userSpaceOnUse" id="fade" x1={xm} x2={xl} y1={0} y2={0}>
+              <Stop offset="0" stopColor={C.red} stopOpacity={0} />
+              <Stop offset="1" stopColor={C.red} stopOpacity={0.75} />
+            </LinearGradient>
+          </Defs>
+          <Rect fill="#2A3347" height={6} rx={3} width={w - 2 * PAD} x={PAD} y={Y - 3} />
+          <Rect fill="url(#fade)" height={6} width={Math.max(Math.abs(xm - xl), 1)} x={Math.min(xm, xl)} y={Y - 3} />
+          {/* crowd liquidations */}
+          {bars.map((b) => (
+            <Rect fill={CYAN} fillOpacity={0.85} height={barH(b.usd)} key={b.x} rx={3} width={6} x={b.x - 3} y={Y - 8 - barH(b.usd)} />
+          ))}
+          {big ? (
+            <SvgText fill={CYAN} fontSize={12} fontWeight="700" textAnchor="middle" x={clampMid(big.x, 30)} y={Y - 14 - barH(big.usd)}>
+              {`${usd(big.usd)} crowd`}
+            </SvgText>
           ) : null}
-          <Rect fill="#273244" height={8} rx={4} width={w - 2 * PAD} x={PAD} y={Y - 4} />
-          {/* distance between mark and liquidation, in the risk colour */}
-          <Rect fill={color} height={8} opacity={0.8} rx={4} width={Math.max(gap, 2)} x={Math.min(xm, xl)} y={Y - 4} />
-          {/* worst 24h bracket */}
+          {/* worst 24h move */}
           {end != null ? (
             <G>
-              <Line stroke={color} strokeWidth={2.5} x1={xe} x2={xm} y1={34} y2={34} />
-              <Line stroke={color} strokeWidth={2.5} x1={xe} x2={xe} y1={34} y2={44} />
-              <Line stroke={color} strokeWidth={2.5} x1={xm} x2={xm} y1={34} y2={44} />
-              <SvgText fill={color} fontSize={13} fontWeight="700" textAnchor="middle" x={bx} y={22}>
-                {`Worst 24h ${long ? 'drop' : 'rise'} ${worst24!.toFixed(1)}%${crossed ? ' reaches liq' : ''}`}
+              <Line stroke={color} strokeDasharray="4 4" strokeWidth={2} x1={xe} x2={xe} y1={18} y2={Y + 18} />
+              <SvgText fill={color} fontSize={12} fontWeight="700" textAnchor="middle" x={clampMid(xe, 52)} y={11}>
+                {dashLabel}
               </SvgText>
             </G>
           ) : null}
-          {/* crowd levels */}
-          {levels.map((l) => (
-            <Circle cx={x(l.price)} cy={Y} fill={C.amber} fillOpacity={0.92} key={l.price} r={5 + 9 * Math.sqrt(l.usd / maxUsd)} stroke={C.card} strokeWidth={2.5} />
-          ))}
-          {/* liquidation + mark */}
-          <Line stroke={C.red} strokeLinecap="round" strokeWidth={4} x1={xl} x2={xl} y1={Y - 20} y2={Y + 20} />
-          <Circle cx={xm} cy={Y} fill={C.text} r={8} stroke={C.card} strokeWidth={3} />
-          <SvgText fill={C.muted} fontSize={11} fontWeight="700" letterSpacing={0.8} textAnchor={anchor(left)} x={labelX(xl, left)} y={110}>
-            LIQUIDATION
+          {/* liquidation + now */}
+          <Line stroke={C.red} strokeLinecap="round" strokeWidth={4} x1={xl} x2={xl} y1={Y - 16} y2={Y + 16} />
+          <Circle cx={xm} cy={Y} fill={C.text} r={7} stroke={C.card} strokeWidth={3} />
+          <SvgText fill={left ? C.red : C.text} fontSize={15} fontWeight="800" textAnchor="start" x={lx} y={Y + 42}>
+            {leftText}
           </SvgText>
-          <SvgText fill={C.red} fontSize={16} fontWeight="800" textAnchor={anchor(left)} x={labelX(xl, left)} y={129}>
-            {px(p.liqPrice)}
-          </SvgText>
-          <SvgText fill={C.muted} fontSize={11} fontWeight="700" letterSpacing={0.8} textAnchor={anchor(!left)} x={labelX(xm, !left)} y={stagger ? 148 : 110}>
-            MARK
-          </SvgText>
-          <SvgText fill={C.text} fontSize={16} fontWeight="800" textAnchor={anchor(!left)} x={labelX(xm, !left)} y={stagger ? 166 : 129}>
-            {px(p.markPrice)}
+          <SvgText fill={left ? C.text : C.red} fontSize={15} fontWeight="800" textAnchor="end" x={rx} y={Y + 42}>
+            {rightText}
           </SvgText>
         </Svg>
       ) : (
         <View style={{ height: H }} />
       )}
-      {levels.length ? (
-        <View style={{ alignItems: 'center', flexDirection: 'row', gap: 8, marginTop: 2 }}>
-          <View style={{ backgroundColor: C.amber, borderRadius: 6, height: 12, width: 12 }} />
-          <Text style={{ color: C.muted, fontSize: 12 }}>{`Crowd liquidations, size = $ (biggest ${usd(Math.max(...levels.map((l) => l.usd)))})`}</Text>
-        </View>
-      ) : null}
     </View>
   )
 }

@@ -2,54 +2,69 @@ import Ionicons from '@expo/vector-icons/Ionicons'
 import { isAddress } from '@solana/kit'
 import * as Clipboard from 'expo-clipboard'
 import { useQuery } from '@tanstack/react-query'
+import { useRouter } from 'expo-router'
 import { useState } from 'react'
 import { Pressable, Text, TextInput, View } from 'react-native'
 
-import { Banner, Btn, C, Card, Label, Pill, T } from '@/features/ui/kit'
+import { Btn, C, Card, Label, Pill, T } from '@/features/ui/kit'
 import { ellipsify } from '@/features/wallet/util/ellipsify'
 import { getPositions } from './api'
+import { usd } from './risk'
 import { $selected, $watched, useSelected, useWatched } from './store'
 
-const DEMO = [
-  ['Trader A', 'XLNEqFBK5FwNmxqCNfy1iaJ5GDfNGzKz1NALTpgPnco'],
-  ['Trader B', '8Mtzci2dVHHFe7kVkXFCt9NegD84scFwGLjUp1WRZzoH'],
+export const DEMO = [
+  ['Whale', 'XLNEqFBK5FwNmxqCNfy1iaJ5GDfNGzKz1NALTpgPnco'],
+  ['Trader', '8Mtzci2dVHHFe7kVkXFCt9NegD84scFwGLjUp1WRZzoH'],
 ] as const
 
+/** Live traders to try, described from their real positions. Tapping one opens Positions. */
 export function TraderChips() {
-  const watched = useWatched()
+  const router = useRouter()
   const selected = useSelected()
   return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+    <View style={{ gap: 10 }}>
       {DEMO.map(([name, a]) => (
-        <Pill
-          active={selected === a}
-          icon="person-circle-outline"
-          key={a}
-          onPress={() => {
-            if (!watched.includes(a)) $watched.set([...watched, a])
-            $selected.set(a)
-          }}
-        >
-          {name}
-        </Pill>
+        <TraderRow active={selected === a} address={a} key={a} name={name} onPress={() => {
+          $selected.set(a)
+          router.navigate('/positions')
+        }} />
       ))}
     </View>
   )
 }
 
-/** Shown when the wallet being looked at has no Jupiter Perps positions: never a dead end. */
-export function LiqEmptyState({ owner }: { owner: string | null }) {
-  const q = useQuery({ enabled: !!owner, queryFn: () => getPositions(owner!), queryKey: ['positions', owner], refetchInterval: 60_000 })
-  if (!owner || !q.data || q.data.positions.length) return null
+function TraderRow({ active, address, name, onPress }: { active: boolean; address: string; name: string; onPress: () => void }) {
+  const q = useQuery({ queryFn: () => getPositions(address), queryKey: ['positions', address], refetchInterval: 60_000 })
+  const ps = q.data?.positions ?? []
+  const total = ps.reduce((n, p) => n + p.sizeUsd, 0)
+  const sides = [...new Set(ps.map((p) => p.side))].join('/')
+  const desc = q.isLoading ? 'Loading live positions...' : ps.length ? `${ps.map((p) => p.market).join('+')} ${sides}s, ${usd(total)}` : 'No open positions right now'
+  const closest = ps.length ? Math.min(...ps.map((p) => p.distancePct)) : null
   return (
-    <Banner color={C.accent} icon="information-circle-outline">
-      No Jupiter Perps positions for this wallet. Tap a live trader on Home, or watch any address.
-    </Banner>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${name}: ${desc}`}
+      onPress={onPress}
+      style={({ pressed }) => ({ alignItems: 'center', backgroundColor: active ? C.cardHi : C.bg, borderColor: active ? C.accent : C.border, borderRadius: 16, borderWidth: 1, flexDirection: 'row', gap: 12, minHeight: 64, opacity: pressed ? 0.85 : 1, padding: 12 })}
+    >
+      <View style={{ alignItems: 'center', backgroundColor: C.cardHi, borderRadius: 12, height: 40, justifyContent: 'center', width: 40 }}>
+        <Ionicons color={C.accent} name="person-circle-outline" size={24} />
+      </View>
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={{ color: C.text, fontSize: 16, fontWeight: '700' }}>{name}</Text>
+        <Text numberOfLines={1} style={{ color: C.muted, fontSize: 13 }}>{desc}</Text>
+      </View>
+      <View style={{ alignItems: 'flex-end' }}>
+        {closest != null ? <Text style={{ color: C.text, fontSize: 15, fontWeight: '800' }}>{`${closest.toFixed(0)}%`}</Text> : null}
+        {closest != null ? <Text style={{ color: C.muted, fontSize: 11 }}>to liq</Text> : <Ionicons color={C.muted} name="chevron-forward" size={20} />}
+      </View>
+    </Pressable>
   )
 }
 
 export function LiqWatchCard() {
   const [text, setText] = useState('')
+  const router = useRouter()
   const watched = useWatched()
   const selected = useSelected()
   const value = text.trim()
@@ -59,6 +74,7 @@ export function LiqWatchCard() {
     if (!watched.includes(value)) $watched.set([...watched, value])
     $selected.set(value)
     setText('')
+    router.navigate('/positions')
   }
 
   return (
@@ -89,11 +105,11 @@ export function LiqWatchCard() {
       <Btn disabled={!valid} icon="eye-outline" onPress={add}>
         Watch
       </Btn>
-      {watched.length ? <Label>Saved</Label> : null}
+      {watched.length ? <Label>Saved addresses</Label> : null}
       {watched.map((a) => (
         <View key={a} style={{ alignItems: 'center', flexDirection: 'row', gap: 8 }}>
           <View style={{ flex: 1, flexDirection: 'row' }}>
-            <Pill active={selected === a} icon={selected === a ? 'eye' : 'eye-outline'} onPress={() => $selected.set(a)}>
+            <Pill active={selected === a} icon={selected === a ? 'eye' : 'eye-outline'} onPress={() => { $selected.set(a); router.navigate('/positions') }}>
               {ellipsify(a)}
             </Pill>
           </View>

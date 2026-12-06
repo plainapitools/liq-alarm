@@ -3,6 +3,8 @@ import '../global.css'
 import Ionicons from '@expo/vector-icons/Ionicons'
 import { Tabs } from 'expo-router/js-tabs'
 import '@/features/liq/alarm'
+import { $selected } from '@/features/liq/store'
+import { useMobileWallet } from '@wallet-ui/react-native-kit'
 import * as Notifications from 'expo-notifications'
 import { useRouter } from 'expo-router'
 import { useEffect, type ComponentProps } from 'react'
@@ -23,6 +25,12 @@ function AppTabs() {
   const router = useRouter()
   const last = Notifications.useLastNotificationResponse()
   const insets = useSafeAreaInsets()
+  const { account } = useMobileWallet()
+
+  // A connected wallet becomes the active source right away (drops a watched trader).
+  useEffect(() => {
+    if (account) $selected.set(null)
+  }, [account?.address]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Tapping an alarm opens the confirm sheet for that position.
   useEffect(() => {

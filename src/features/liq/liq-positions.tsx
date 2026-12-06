@@ -1,18 +1,18 @@
 import Ionicons from '@expo/vector-icons/Ionicons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useLocalSearchParams } from 'expo-router'
+import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useEffect, useState } from 'react'
 import { Text, View } from 'react-native'
 
 import { ellipsify } from '@/features/wallet/util/ellipsify'
-import { Badge, Btn, C, Card, Collapsible, PositionSkeleton, RISK, Row, Screen, Stat, T } from '@/features/ui/kit'
+import { Badge, Btn, C, Card, Collapsible, EmptyState, PositionSkeleton, RISK, Row, Screen, Stat, T, UpdatedAgo } from '@/features/ui/kit'
 import { PriceTrack } from '@/features/ui/price-track'
 import { getCrowd, getMarket, getPositions, type Position } from './api'
 import { LiqActionSheet } from './liq-action-sheet'
 import { LiqAttribution } from './liq-attribution'
-import { LiqEmptyState } from './liq-watch-card'
+import { DEMO } from './liq-watch-card'
 import { badHourText, crowdBetween, px, riskInfo, snapshotAge, usd } from './risk'
-import { useSettings } from './store'
+import { $selected, useSettings } from './store'
 import { useOwner } from './use-owner'
 
 const refetchInterval = 60_000
@@ -31,19 +31,39 @@ export function LiqPositions() {
     if (hit) setSheet(hit)
   }, [open, q.data]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  const router = useRouter()
+  const src = owner ? (
+    <View style={{ alignItems: 'center', flexDirection: 'row', gap: 10, marginTop: -4 }}>
+      <View style={{ alignItems: 'center', backgroundColor: C.card, borderColor: C.border, borderRadius: 20, borderWidth: 1, flexDirection: 'row', gap: 8, paddingHorizontal: 12, paddingVertical: 8 }}>
+        <Ionicons color={C.accent} name={isOwn ? 'wallet-outline' : 'eye-outline'} size={16} />
+        <Text style={{ color: C.text, fontSize: 14, fontWeight: '600' }}>{`${isOwn ? 'Your wallet' : 'Watching'} ${ellipsify(owner)}`}</Text>
+      </View>
+      {q.dataUpdatedAt ? <UpdatedAgo at={q.dataUpdatedAt} /> : null}
+    </View>
+  ) : null
+
   return (
-    <Screen onRefresh={() => qc.invalidateQueries()} title="Positions">
-      {owner ? (
-        <View style={{ alignItems: 'center', alignSelf: 'flex-start', backgroundColor: C.card, borderColor: C.border, borderRadius: 20, borderWidth: 1, flexDirection: 'row', gap: 8, paddingHorizontal: 12, paddingVertical: 8 }}>
-          <Ionicons color={C.accent} name={isOwn ? 'wallet-outline' : 'eye-outline'} size={16} />
-          <Text style={{ color: C.text, fontSize: 14, fontWeight: '600' }}>{`${isOwn ? 'Your wallet' : 'Watching'} ${ellipsify(owner)}`}</Text>
-        </View>
-      ) : (
-        <Text style={T.body}>Connect a wallet or watch an address on Home.</Text>
-      )}
-      {q.isLoading ? <PositionSkeleton /> : null}
+    <Screen onRefresh={() => qc.invalidateQueries()} sub={src} title="Positions">
+      {!owner ? (
+        <EmptyState icon="wallet-outline" text="Connect your wallet, or pick a live trader to see how close they are to liquidation." title="Nothing to watch yet">
+          <Btn onPress={() => router.navigate('/')}>Go to Home</Btn>
+        </EmptyState>
+      ) : null}
+      {q.isLoading ? (
+        <>
+          <PositionSkeleton />
+          <PositionSkeleton />
+        </>
+      ) : null}
       {q.error ? <Text style={{ color: C.red }}>{String((q.error as Error).message)}</Text> : null}
-      <LiqEmptyState owner={owner} />
+      {owner && q.data && !positions.length ? (
+        <EmptyState icon="analytics-outline" text="This address has no Jupiter Perps positions right now. Try a live trader to see how Liq Alarm works." title="No open positions">
+          <Btn onPress={() => $selected.set(DEMO[0][1])}>{`Try ${DEMO[0][0]}`}</Btn>
+          <Btn kind="secondary" onPress={() => router.navigate('/')}>
+            Watch another address
+          </Btn>
+        </EmptyState>
+      ) : null}
       {positions.map((p) => (
         <PositionCard key={p.pubkey} p={p} onAct={() => setSheet(p)} />
       ))}
@@ -62,42 +82,38 @@ function PositionCard({ onAct, p }: { onAct: () => void; p: Position }) {
   const f = market.data?.perpsCrowd
 
   return (
-    <Card style={{ gap: 16, padding: 20 }}>
+    <Card style={{ gap: 12, padding: 16 }}>
       <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' }}>
         <View style={{ alignItems: 'center', flexDirection: 'row', gap: 10 }}>
-          <Text style={{ color: C.text, fontSize: 22, fontWeight: '800' }}>{p.market}</Text>
+          <Text style={{ color: C.text, fontSize: 20, fontWeight: '800' }}>{p.market}</Text>
           <Badge color={C.accent}>{`${p.side.toUpperCase()} ${p.leverage.toFixed(1)}x`}</Badge>
         </View>
         {level !== 'none' ? <Badge color={color}>{RISK[level].label}</Badge> : null}
       </View>
 
-      <View>
-        <Text accessibilityLabel={`${p.distancePct.toFixed(1)} percent to liquidation`} style={{ color, fontSize: 60, fontWeight: '800', letterSpacing: -2, lineHeight: 66 }}>
+      <View style={{ alignItems: 'baseline', flexDirection: 'row', gap: 10 }}>
+        <Text accessibilityLabel={`${p.distancePct.toFixed(1)} percent to liquidation`} style={{ color, fontSize: 52, fontWeight: '800', letterSpacing: -1.5, lineHeight: 58 }}>
           {`${p.distancePct.toFixed(1)}%`}
         </Text>
         <Text style={T.label}>to liquidation</Text>
       </View>
-      {short ? <Text style={{ color: C.text, fontSize: 15, fontWeight: '600', lineHeight: 21 }}>{short}</Text> : <Text style={T.small}>{market.error ? 'Risk data unavailable.' : 'Loading 30-day moves...'}</Text>}
+      <Text style={{ color: C.text, fontSize: 14, lineHeight: 20 }}>{short || (market.error ? 'Risk data unavailable.' : 'Loading 30-day moves...')}</Text>
 
       <PriceTrack color={color} levels={levels} p={p} worst24={h24} />
 
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-        <Stat label="Size" value={usd(p.sizeUsd)} />
-        <Stat label="Leverage" value={`${p.leverage.toFixed(1)}x`} />
-        <Stat label="Entry" value={px(p.entryPrice)} />
-        <Stat label="Mark" value={px(p.markPrice)} />
-        <Stat color={C.red} label="Liquidation" value={px(p.liqPrice)} />
-        <Stat color={p.pnlUsd >= 0 ? C.green : C.red} label="PnL" value={pnl} />
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <Stat compact label="Size" value={usd(p.sizeUsd)} />
+        <Stat compact label="Leverage" value={`${p.leverage.toFixed(1)}x`} />
+        <Stat color={p.pnlUsd >= 0 ? C.green : C.red} compact label="PnL" value={pnl} />
       </View>
 
       <Collapsible title="Details">
         {market.data ? <Text style={T.small}>{badHourText(p, market.data)}</Text> : null}
-        {f ? (
-          <View style={{ gap: 6 }}>
-            <Row k="Funding / period (top CEX perps)" v={`${f.fundingPct >= 0 ? '+' : ''}${f.fundingPct.toFixed(4)}%`} />
-            <Row k="Open interest" v={usd(f.openInterestUsd)} />
-          </View>
-        ) : null}
+        <View style={{ gap: 6 }}>
+          <Row k="Entry price" v={px(p.entryPrice)} />
+          {f ? <Row k="Funding rate" v={`${f.fundingPct >= 0 ? '+' : ''}${f.fundingPct.toFixed(4)}%`} /> : null}
+          {f ? <Row k="Open interest" v={usd(f.openInterestUsd)} /> : null}
+        </View>
         <View style={{ gap: 8 }}>
           <Text style={{ color: C.text, fontSize: 15, fontWeight: '700' }}>Crowd liquidations before yours</Text>
           {crowd.data?.snapshotAt ? <Text style={T.small}>{snapshotAge(crowd.data.snapshotAt)}</Text> : null}
@@ -105,14 +121,14 @@ function PositionCard({ onAct, p }: { onAct: () => void; p: Position }) {
           {crowd.data && !levels.length ? <Text style={T.small}>No big clusters between mark and your liq price.</Text> : null}
           {levels.map((l) => (
             <View key={l.price} style={{ alignItems: 'center', flexDirection: 'row', gap: 10 }}>
-              <View style={{ backgroundColor: C.amber, borderRadius: 6, height: 12, width: 12 }} />
+              <View style={{ backgroundColor: '#5EEAD4', borderRadius: 2, height: 14, width: 5 }} />
               <Text style={{ color: C.text, flex: 1, fontSize: 14 }}>{`${usd(l.usd)} of ${l.side}s liquidate at ${px(l.price)}`}</Text>
             </View>
           ))}
         </View>
       </Collapsible>
 
-      <Btn kind="secondary" onPress={onAct}>
+      <Btn compact kind={level === 'high' ? 'dangerOutline' : 'secondary'} onPress={onAct}>
         Close or reduce
       </Btn>
     </Card>
