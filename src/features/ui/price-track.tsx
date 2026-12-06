@@ -11,7 +11,7 @@ import { C, NUM } from './kit'
 const PAD = 14
 export const CROWD = '#E0873A' // muted amber: other traders' liquidations
 const Y = 80 // track centre
-const H = 128
+const H = 148
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle)
 
@@ -70,10 +70,8 @@ export function PriceTrack({ color, levels, p, worst24 }: { color: string; level
   const nowText = `Now ${px(p.markPrice)}`
   const leftText = left ? liqText : nowText
   const rightText = left ? nowText : liqText
-  const cw = 8.4
-  const pinned = Math.min(xl, xm) + leftText.length * cw + 10 > Math.max(xl, xm) - rightText.length * cw
-  const lx = pinned ? 2 : Math.max(2, Math.min(xl, xm))
-  const rx = pinned ? w - 2 : Math.min(w - 2, Math.max(xl, xm))
+  const lx = 2
+  const rx = w - 2
 
   return (
     <View>
@@ -121,6 +119,9 @@ export function PriceTrack({ color, levels, p, worst24 }: { color: string; level
           <SvgText fill={left ? C.text : C.red} fontSize={15} fontWeight="800" textAnchor="end" x={rx} y={Y + 42}>
             {rightText}
           </SvgText>
+          <SvgText fill={C.muted} fontSize={12} fontWeight="600" textAnchor="middle" x={w / 2} y={Y + 64}>
+            {long ? '← price falls' : 'price rises →'}
+          </SvgText>
         </Svg>
       ) : (
         <View style={{ height: H }} />
@@ -138,7 +139,7 @@ export function PriceTrack({ color, levels, p, worst24 }: { color: string; level
             ) : null}
           </>
         ) : null}
-        <Text style={{ color: C.muted, flex: 1, fontSize: 13, fontWeight: '600', textAlign: 'right' }}>{long ? '← price falls' : 'price rises →'}</Text>
+        <View style={{ flex: 1 }} />
         <Pressable accessibilityLabel="How to read this chart" accessibilityRole="button" hitSlop={8} onPress={() => setHelp(true)} style={{ alignItems: 'center', height: 44, justifyContent: 'center', marginVertical: -10, width: 36 }}>
           <Ionicons color={C.accent} name="help-circle-outline" size={24} />
         </Pressable>

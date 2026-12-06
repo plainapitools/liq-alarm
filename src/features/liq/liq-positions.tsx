@@ -5,11 +5,12 @@ import { useEffect, useState } from 'react'
 import { Pressable, Text, Vibration, View } from 'react-native'
 
 import { ellipsify } from '@/features/wallet/util/ellipsify'
-import Animated, { FadeIn, FadeOut, LinearTransition } from 'react-native-reanimated'
-import { Badge, Btn, C, Card, Collapsible, CountUp, EmptyState, PositionSkeleton, RISK, Row, Screen, Stat, T, UpdatedAgo, NUM } from '@/features/ui/kit'
+import Animated, { FadeInDown, FadeOut, LinearTransition } from 'react-native-reanimated'
+import { Chevron, Badge, Btn, C, Card, Collapsible, CountUp, EmptyState, PositionSkeleton, RISK, Row, Screen, Stat, T, UpdatedAgo, NUM } from '@/features/ui/kit'
 import { CROWD, MiniTrack, PriceTrack } from '@/features/ui/price-track'
 import { getCrowd, getMarket, getPositions, type Position } from './api'
 import { LiqActionSheet } from './liq-action-sheet'
+import { TraderSheet } from './trader-sheet'
 import { LiqAttribution } from './liq-attribution'
 import { DEMO } from './liq-watch-card'
 import { badHourText, crowdBetween, px, riskInfo, snapshotAge, usd } from './risk'
@@ -25,7 +26,8 @@ export function LiqPositions() {
   const [sheet, setSheet] = useState<Position | null>(null)
   const qc = useQueryClient()
   const q = useQuery({ enabled: !!owner, queryFn: () => getPositions(owner!), queryKey: ['positions', owner], refetchInterval })
-  const positions = q.data?.positions ?? []
+  const positions = [...(q.data?.positions ?? [])].sort((a, b) => a.distancePct - b.distancePct)
+  const [pick, setPick] = useState(false)
 
   useEffect(() => {
     const hit = positions.find((p) => p.pubkey === open)
@@ -33,13 +35,13 @@ export function LiqPositions() {
   }, [open, q.data]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const router = useRouter()
-  const stale = q.isError && !!q.data
+  const stale = !!q.data && (q.isError || q.failureCount > 0)
   const src = owner ? (
     <View style={{ alignItems: 'center', flexDirection: 'row', gap: 12, marginTop: -4, minHeight: 44 }}>
       <Pressable
         accessibilityHint="Choose another address"
         accessibilityRole="button"
-        onPress={() => router.navigate('/')}
+        onPress={() => setPick(true)}
         style={({ pressed }) => ({ alignItems: 'center', backgroundColor: C.card, borderColor: C.border, borderRadius: 22, borderWidth: 1, flexDirection: 'row', gap: 8, minHeight: 44, opacity: pressed ? 0.85 : 1, paddingHorizontal: 12 })}
       >
         <Ionicons color={C.accent} name={isOwn ? 'wallet-outline' : 'eye-outline'} size={16} />
@@ -53,7 +55,7 @@ export function LiqPositions() {
   const closest = positions.length ? Math.min(...positions.map((p) => p.distancePct)) : null
 
   return (
-    <Screen onRefresh={() => qc.invalidateQueries()} resetKey={owner} sub={src} title="Positions">
+    <Screen footer={<LiqAttribution />} onRefresh={() => qc.invalidateQueries()} resetKey={owner} sub={src} title="Positions">
       {!owner ? (
         <EmptyState icon="wallet-outline" text="Connect your wallet, or pick a live trader to see how close they are to liquidation." title="Nothing to watch yet">
           <Btn onPress={() => router.navigate('/')}>Go to Home</Btn>
@@ -66,27 +68,18 @@ export function LiqPositions() {
         </>
       ) : null}
       {owner && q.isError ? (
-        <View style={{ alignItems: 'center', backgroundColor: C.amber + '1F', borderColor: C.amber + '66', borderRadius: 16, borderWidth: 1, flexDirection: 'row', gap: 10, height: 64, paddingLeft: 14, paddingRight: 8 }}>
+        <View style={{ alignItems: 'center', backgroundColor: C.amber + '1F', borderColor: C.amber + '66', borderRadius: 16, borderWidth: 1, flexDirection: 'row', gap: 10, height: 68, paddingLeft: 14, paddingRight: 12 }}>
           <Ionicons color={C.amber} name="cloud-offline-outline" size={22} />
           <Text style={{ color: C.text, flex: 1, fontSize: 14, lineHeight: 19 }}>{q.data ? "Can't reach server. Showing last data." : "Can't reach server."}</Text>
-          <Btn busy={q.isFetching} compact kind="secondary" onPress={() => void q.refetch()} style={{ minHeight: 44 }}>
+          <Btn busy={q.isFetching} compact kind="secondary" onPress={() => void q.refetch()} style={{ minHeight: 44, paddingHorizontal: 16 }}>
             Retry
           </Btn>
         </View>
       ) : positions.length ? (
-        <View style={{ alignItems: 'center', backgroundColor: C.card, borderColor: C.border, borderRadius: 16, borderWidth: 1, flexDirection: 'row', height: 64, paddingHorizontal: 16 }}>
-          <View style={{ flex: 1 }}>
-            <Text style={T.label}>Total size</Text>
-            <Text style={[NUM, { color: C.text, fontSize: 17, fontWeight: '800' }]}>{usd(total)}</Text>
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={T.label}>Closest to liq</Text>
-            <Text style={[NUM, { color: C.text, fontSize: 17, fontWeight: '800' }]}>{closest != null ? `${closest.toFixed(1)}%` : ''}</Text>
-          </View>
-          <View>
-            <Text style={T.label}>Positions</Text>
-            <Text style={[NUM, { color: C.text, fontSize: 17, fontWeight: '800' }]}>{positions.length}</Text>
-          </View>
+        <View style={{ flexDirection: 'row', gap: 8, height: 68 }}>
+          <Stat compact label="Total size" value={usd(total)} />
+          <Stat color={closest != null && closest < 25 ? C.red : C.text} compact label="Closest" value={closest != null ? `${closest.toFixed(1)}%` : ''} />
+          <Stat compact label="Positions" value={String(positions.length)} />
         </View>
       ) : null}
       {owner && q.data && !positions.length ? (
@@ -97,16 +90,16 @@ export function LiqPositions() {
           </Btn>
         </EmptyState>
       ) : null}
-      {positions.map((p) => (
-        <PositionCard canAct={isOwn || devSign} defaultOpen={positions.length === 1} key={`${owner}:${p.pubkey}`} p={p} onAct={() => setSheet(p)} />
+      {positions.map((p, n) => (
+        <PositionCard canAct={isOwn || devSign} defaultOpen={n === 0} lead={n === 0 && positions.length > 1} key={`${owner}:${p.pubkey}`} p={p} onAct={() => setSheet(p)} />
       ))}
-      <LiqAttribution />
+      <TraderSheet onClose={() => setPick(false)} visible={pick} />
       <LiqActionSheet allowed={isOwn || devSign} onClose={() => setSheet(null)} position={sheet} />
     </Screen>
   )
 }
 
-function PositionCard({ canAct, defaultOpen, onAct, p }: { canAct: boolean; defaultOpen: boolean; onAct: () => void; p: Position }) {
+function PositionCard({ canAct, defaultOpen, lead, onAct, p }: { canAct: boolean; defaultOpen: boolean; lead?: boolean; onAct: () => void; p: Position }) {
   const [open, setOpen] = useState(defaultOpen)
   const market = useQuery({ queryFn: () => getMarket(p.market), queryKey: ['market', p.market], refetchInterval })
   const crowd = useQuery({ queryFn: () => getCrowd(p.market), queryKey: ['crowd', p.market], refetchInterval })
@@ -117,7 +110,7 @@ function PositionCard({ canAct, defaultOpen, onAct, p }: { canAct: boolean; defa
 
   return (
     <Animated.View layout={LinearTransition.duration(220)}>
-      <Card style={{ gap: 12, padding: 16 }}>
+      <Card style={{ borderColor: lead ? color + '88' : C.border, gap: 12, padding: 16 }}>
         <Pressable
           accessibilityHint={open ? 'Collapse position' : 'Show full position'}
           accessibilityRole="button"
@@ -135,12 +128,12 @@ function PositionCard({ canAct, defaultOpen, onAct, p }: { canAct: boolean; defa
             </View>
             <View style={{ alignItems: 'center', flexDirection: 'row', gap: 8 }}>
               {level !== 'none' ? <Badge color={color} pulse={level === 'high'}>{RISK[level].label}</Badge> : null}
-              <Ionicons color={C.muted} name={open ? 'chevron-up' : 'chevron-down'} size={20} />
+              <Chevron open={open} />
             </View>
           </View>
           <View style={{ alignItems: 'baseline', flexDirection: 'row', gap: 10 }}>
             <View accessible accessibilityLabel={`${p.distancePct.toFixed(1)} percent to liquidation`}>
-              <CountUp style={{ color, fontSize: open ? 52 : 40, fontWeight: '800', letterSpacing: -1.5, lineHeight: open ? 58 : 46 }} to={p.distancePct} />
+              <CountUp style={{ color, fontSize: open || lead ? 52 : 40, fontWeight: '800', letterSpacing: -1.5, lineHeight: open || lead ? 58 : 46 }} to={p.distancePct} />
             </View>
             <Text style={T.label}>to liquidation</Text>
           </View>
@@ -148,7 +141,7 @@ function PositionCard({ canAct, defaultOpen, onAct, p }: { canAct: boolean; defa
         </Pressable>
 
         {open ? (
-          <Animated.View entering={FadeIn.duration(220)} exiting={FadeOut.duration(120)} style={{ gap: 12 }}>
+          <Animated.View entering={FadeInDown.duration(260)} exiting={FadeOut.duration(120)} style={{ gap: 12 }}>
             <Text style={{ color: C.text, fontSize: 14, lineHeight: 20 }}>{short || (market.error ? 'Risk data unavailable.' : 'Loading 30-day moves...')}</Text>
             <PriceTrack color={color} levels={levels} p={p} worst24={h24} />
             <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -182,11 +175,9 @@ function PositionCard({ canAct, defaultOpen, onAct, p }: { canAct: boolean; defa
                 Close or reduce
               </Btn>
             ) : (
-              <View style={{ gap: 6 }}>
-                <Btn compact disabled kind="secondary" onPress={() => {}}>
-                  Close or reduce
-                </Btn>
-                <Text style={[T.small, { textAlign: 'center' }]}>View only. Connect this wallet to act.</Text>
+              <View style={{ alignItems: 'center', borderColor: C.border, borderRadius: 14, borderWidth: 1, flexDirection: 'row', gap: 8, height: 48, justifyContent: 'center' }}>
+                <Ionicons color={C.muted} name="lock-closed-outline" size={16} />
+                <Text style={T.small}>View only. Connect this wallet to close or reduce.</Text>
               </View>
             )}
           </Animated.View>

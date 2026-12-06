@@ -1,9 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useMobileWallet } from '@wallet-ui/react-native-kit'
 import * as Notifications from 'expo-notifications'
 import { Switch, Text, Vibration, View } from 'react-native'
-import Animated, { FadeInDown } from 'react-native-reanimated'
+import Animated, { FadeInDown, FadeOut, LinearTransition } from 'react-native-reanimated'
 import { verifyArm } from './api'
 
 import { useAppCluster } from '@/features/cluster/data-access/cluster-provider'
@@ -26,6 +26,12 @@ export function LiqAlarmSettings() {
   const { isOwn, owner } = useOwner()
   const qc = useQueryClient()
   const [pendingTest, setPendingTest] = useState(false)
+  const [toast, setToast] = useState<string | null>(null)
+  const lastOn = useRef(0)
+  const say = (t: string) => {
+    setToast(t)
+    setTimeout(() => setToast(null), 2400)
+  }
   const [on, setOn] = useState(false)
   const [ask, setAsk] = useState(false)
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null)
@@ -67,7 +73,9 @@ export function LiqAlarmSettings() {
       const st = await setupAlarm()
       setOn(await isAlarmOn())
       setAsk(false)
+      lastOn.current = Date.now()
       setLog(st === 'granted' ? '' : 'Notifications are blocked. Turn them on in Settings.')
+      if (st === 'granted') say('Alarm is on')
       return st === 'granted'
     } catch (e) {
       setLog(formatError(e))
@@ -79,6 +87,7 @@ export function LiqAlarmSettings() {
       setResult(null)
       const r = await runCheck(true)
       setResult({ ok: true, text: r.join(' ') })
+      say('Test alert sent. Check your notifications')
       void qc.invalidateQueries({ queryKey: ['positions'] })
     } catch (e) {
       setResult({ ok: false, text: formatError(e) })
@@ -86,6 +95,7 @@ export function LiqAlarmSettings() {
   }
   // One tap does the next missing step: sign (own wallet), allow notifications, then switch on.
   const toggle = async () => {
+    if (Date.now() - lastOn.current < 1200) return // ignore a stray second tap right after switching on
     Vibration.vibrate(12)
     try {
       if (on) {
@@ -119,7 +129,7 @@ export function LiqAlarmSettings() {
   }
 
   return (
-    <Screen resetKey={owner} title="Alarm">
+    <Screen resetKey={owner} title="Alarm" toast={toast}>
       <Card>
         <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' }}>
           <View style={{ flex: 1, gap: 4 }}>
@@ -140,7 +150,7 @@ export function LiqAlarmSettings() {
       </Card>
 
       {ask ? (
-        <Animated.View entering={FadeInDown.duration(220)}>
+        <Animated.View entering={FadeInDown.duration(220)} exiting={FadeOut.duration(160)}>
         <Card style={{ borderColor: C.accent }}>
           <Text style={T.h2}>Allow notifications</Text>
           <Text style={T.body}>Liq Alarm needs notifications to wake your phone when a position gets close to liquidation. You choose on the next screen.</Text>

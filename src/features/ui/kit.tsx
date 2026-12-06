@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons'
 import { useFocusEffect } from 'expo-router'
 import { useCallback, useEffect, useRef, useState, type ComponentProps, type PropsWithChildren, type ReactNode } from 'react'
-import { ActivityIndicator, Image, Pressable, RefreshControl, ScrollView, Text, View, type ScrollViewInstance, type StyleProp, type TextStyle, type ViewStyle } from 'react-native'
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View, type ScrollViewInstance, type StyleProp, type TextStyle, type ViewStyle } from 'react-native'
 import Animated, { Easing, FadeIn, FadeInDown, FadeOut, LinearTransition, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg'
@@ -37,8 +37,8 @@ export const T = {
   small: { color: C.muted, fontSize: 13, lineHeight: 18 },
 } as const
 
-/** Scrolling page with the app header (name, bell) built in. An opaque scrim keeps scrolled content out of the status bar. */
-export function Screen({ children, onRefresh, resetKey, sub, title }: PropsWithChildren<{ onRefresh?: () => Promise<unknown>; resetKey?: string | null; sub?: ReactNode; title?: string }>) {
+/** Page with a fixed header (logo, title, optional `sub` row) and a scrolling body. `footer` sits at the bottom of short pages. `toast` shows a short message above the tab bar. */
+export function Screen({ children, footer, onRefresh, resetKey, sub, title, toast }: PropsWithChildren<{ footer?: ReactNode; onRefresh?: () => Promise<unknown>; resetKey?: string | null; sub?: ReactNode; title?: string; toast?: string | null }>) {
   const insets = useSafeAreaInsets()
   const scroll = useRef<ScrollViewInstance>(null)
   const top = useCallback(() => scroll.current?.scrollTo({ animated: false, y: 0 }), [])
@@ -48,44 +48,65 @@ export function Screen({ children, onRefresh, resetKey, sub, title }: PropsWithC
   const [refreshing, setRefreshing] = useState(false)
   return (
     <View style={{ backgroundColor: C.bg, flex: 1 }}>
+      <View style={{ backgroundColor: C.bg, gap: 12, paddingBottom: 8, paddingHorizontal: 20, paddingTop: insets.top + 12, zIndex: 2 }}>
+        <Header title={title} />
+        {sub}
+      </View>
       <ScrollView
         ref={scroll}
-        contentContainerStyle={{ gap: 16, paddingBottom: 32, paddingHorizontal: 20, paddingTop: insets.top + 12 }}
+        contentContainerStyle={{ flexGrow: 1, gap: 16, paddingBottom: 24, paddingHorizontal: 20, paddingTop: 8 }}
         keyboardShouldPersistTaps="handled"
         refreshControl={
           onRefresh ? (
             <RefreshControl
-              colors={[C.accent]}
+              colors={['#FFFFFF']}
               onRefresh={async () => {
                 setRefreshing(true)
                 await onRefresh().catch(() => {})
                 setRefreshing(false)
               }}
-              progressBackgroundColor={C.cardHi}
-              progressViewOffset={insets.top + 48}
+              progressBackgroundColor={C.accent}
+              progressViewOffset={4}
               refreshing={refreshing}
-              tintColor={C.accent}
+              tintColor="#FFFFFF"
             />
           ) : undefined
         }
+        showsVerticalScrollIndicator={false}
         style={{ flex: 1 }}
       >
-        <Header title={title} />
-        {sub}
-        <Animated.View entering={FadeIn.duration(200)} style={{ gap: 16 }}>
+        <Animated.View entering={FadeIn.duration(200)} style={{ flexGrow: 1, gap: 16 }}>
           {children}
         </Animated.View>
+        {footer}
       </ScrollView>
-      <View pointerEvents="none" style={{ backgroundColor: C.bg, height: insets.top, left: 0, position: 'absolute', right: 0, top: 0 }} />
+      {toast ? (
+        <Animated.View entering={FadeInDown.duration(200)} exiting={FadeOut.duration(200)} pointerEvents="none" style={{ alignItems: 'center', bottom: 16, left: 20, position: 'absolute', right: 20 }}>
+          <View style={{ alignItems: 'center', backgroundColor: C.cardHi, borderColor: C.green + '88', borderRadius: 22, borderWidth: 1, flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingVertical: 12 }}>
+            <Ionicons color={C.green} name="checkmark-circle" size={20} />
+            <Text style={{ color: C.text, fontSize: 15, fontWeight: '700' }}>{toast}</Text>
+          </View>
+        </Animated.View>
+      ) : null}
     </View>
   )
 }
 
-function Logo() {
+/** App mark: bell on a dark tile with a falling price line. Vector, so it stays crisp. */
+export function Logo({ size = 34 }: { size?: number }) {
   return (
-    <View style={{ backgroundColor: C.cardHi, borderRadius: 10, height: 34, overflow: 'hidden', width: 34 }}>
-      <Image accessibilityIgnoresInvertColors resizeMode="cover" source={require('../../../assets/images/icon.png')} style={{ height: 34, width: 34 }} />
-    </View>
+    <Svg height={size} viewBox="0 0 34 34" width={size}>
+      <Defs>
+        <LinearGradient id="logo" x1="0" x2="1" y1="0" y2="1">
+          <Stop offset="0" stopColor="#1B2638" />
+          <Stop offset="1" stopColor="#10161F" />
+        </LinearGradient>
+      </Defs>
+      <Rect fill="url(#logo)" height={34} rx={10} width={34} />
+      <Path d="M17 6.5c-3.6 0-6 2.6-6 6v3.6L9.4 19.6h15.2L23 16.1v-3.6c0-3.4-2.4-6-6-6Z" fill={C.red} />
+      <Circle cx={17} cy={23} fill={C.red} r={2.1} />
+      <Path d="M8 27.5h18" opacity={0.5} stroke={C.muted} strokeDasharray="2 2.5" strokeLinecap="round" strokeWidth={1.4} />
+    </Svg>
   )
 }
 
@@ -148,6 +169,7 @@ export function Btn({
           gap: 8,
           justifyContent: 'center',
           minHeight: compact ? 46 : 52,
+          overflow: 'hidden',
           opacity: disabled ? (kind === 'primary' ? 1 : 0.4) : pressed ? 0.85 : 1,
           paddingHorizontal: 18,
           transform: [{ scale: pressed ? 0.98 : 1 }],
@@ -273,7 +295,7 @@ export function Collapsible({ children, flat, title }: PropsWithChildren<{ flat?
         style={{ alignItems: 'center', borderColor: C.border, borderTopWidth: flat ? 0 : 1, flexDirection: 'row', justifyContent: 'space-between', minHeight: 44, paddingTop: flat ? 0 : 2 }}
       >
         <Text style={{ color: C.text, fontSize: 15, fontWeight: '700' }}>{title}</Text>
-        <Ionicons color={C.muted} name={open ? 'chevron-up' : 'chevron-down'} size={20} />
+        <Chevron open={open} />
       </Pressable>
       {open ? (
         <Animated.View entering={FadeInDown.duration(200)} exiting={FadeOut.duration(120)} style={{ gap: 14, paddingTop: 8 }}>
@@ -295,10 +317,15 @@ export function Stat({ color, compact, label, value }: { color?: string; compact
   )
 }
 
-export function Row({ k, v }: { k: string; v: string }) {
+export function Row({ icon, k, v }: { icon?: IconName; k: string; v: string }) {
   return (
-    <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' }}>
-      <Text style={[T.small, { fontSize: 14, lineHeight: 20 }]}>{k}</Text>
+    <View style={{ alignItems: 'center', flexDirection: 'row', gap: 10, minHeight: 36 }}>
+      {icon ? (
+        <View style={{ alignItems: 'center', backgroundColor: C.cardHi, borderRadius: 10, height: 32, justifyContent: 'center', width: 32 }}>
+          <Ionicons color={C.accent} name={icon} size={18} />
+        </View>
+      ) : null}
+      <Text style={[T.small, { flex: 1, fontSize: 14, lineHeight: 20 }]}>{k}</Text>
       <Text style={{ ...NUM, color: C.text, fontSize: 14, fontWeight: '600', lineHeight: 20 }}>{v}</Text>
     </View>
   )
@@ -355,6 +382,20 @@ export function EmptyState({ children, icon, text, title }: PropsWithChildren<{ 
   )
 }
 
+/** Chevron that turns when its section opens. */
+export function Chevron({ open }: { open: boolean }) {
+  const r = useSharedValue(open ? 1 : 0)
+  useEffect(() => {
+    r.value = withTiming(open ? 1 : 0, { duration: 220 })
+  }, [open, r])
+  const st = useAnimatedStyle(() => ({ transform: [{ rotate: `${r.value * 180}deg` }] }))
+  return (
+    <Animated.View style={st}>
+      <Ionicons color={C.muted} name="chevron-down" size={20} />
+    </Animated.View>
+  )
+}
+
 /** Pulsing green dot = live. */
 export function LiveDot({ color = C.green }: { color?: string }) {
   const o = useSharedValue(1)
@@ -367,12 +408,13 @@ export function LiveDot({ color = C.green }: { color?: string }) {
 
 /** "Updated 12s ago", ticks every second. Amber and "Offline" when the last refresh failed. */
 export function UpdatedAgo({ at, busy, stale }: { at: number; busy?: boolean; stale?: boolean }) {
-  const [, tick] = useState(0)
+  // The clock lives in state so the label really re-renders each second (a bare Date.now() in render gets memoized).
+  const [now, setNow] = useState(Date.now())
   useEffect(() => {
-    const i = setInterval(() => tick((n) => n + 1), 1000)
+    const i = setInterval(() => setNow(Date.now()), 1000)
     return () => clearInterval(i)
   }, [])
-  const s = Math.max(0, Math.round((Date.now() - at) / 1000))
+  const s = Math.max(0, Math.round((Math.max(now, at) - at) / 1000))
   const ago = s < 90 ? `${s}s` : `${Math.round(s / 60)} min`
   const color = stale ? C.amber : C.muted
   return (

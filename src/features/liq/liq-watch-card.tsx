@@ -50,7 +50,7 @@ function TraderRow({ active, address, name, onPress }: { active: boolean; addres
       onPress={onPress}
       style={({ pressed }) => ({ alignItems: 'center', backgroundColor: C.card, borderColor: active ? C.accent : C.border, borderRadius: 16, borderWidth: 1, flexDirection: 'row', gap: 12, minHeight: 64, opacity: pressed ? 0.85 : 1, padding: 12, transform: [{ scale: pressed ? 0.98 : 1 }] })}
     >
-      <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'center', width: 56 }}>
+      <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'flex-start', width: 56 }}>
         {markets.length ? (
           markets.map((m, i) => (
             <View key={m} style={{ marginLeft: i ? -8 : 0 }}>

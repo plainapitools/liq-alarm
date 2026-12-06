@@ -55,13 +55,13 @@ export function SettingsFeatureEntry() {
 
       <Card style={{ gap: 12 }}>
         <Label>About</Label>
-        <Row k="App" v={Constants.expoConfig?.name ?? 'Liq Alarm'} />
+        <Row icon="phone-portrait-outline" k="App" v={Constants.expoConfig?.name ?? 'Liq Alarm'} />
         <Pressable accessibilityHint="Tap 7 times for developer options" onPress={() => setTaps(taps + 1)}>
-          <Row k="Version" v={packageJson.version} />
+          <Row icon="pricetag-outline" k="Version" v={packageJson.version} />
         </Pressable>
-        <Row k="Network" v="Solana mainnet" />
-        <Row k="Positions" v="Jupiter Perps" />
-        <Row k="Market data" v="CoinGecko" />
+        <Row icon="globe-outline" k="Network" v="Solana mainnet" />
+        <Row icon="analytics-outline" k="Positions" v="Jupiter Perps" />
+        <Row icon="stats-chart-outline" k="Market data" v="CoinGecko" />
         <Pressable
           accessibilityRole="link"
           onPress={() => void Linking.openURL('https://github.com/plainapitools/liq-alarm')}
