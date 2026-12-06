@@ -3,7 +3,7 @@ import { isAddress } from '@solana/kit'
 import * as Clipboard from 'expo-clipboard'
 import { useMobileWallet } from '@wallet-ui/react-native-kit'
 import { useState } from 'react'
-import { Modal, Pressable, Text, TextInput, View } from 'react-native'
+import { KeyboardAvoidingView, Modal, Platform, Pressable, Text, TextInput, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { Btn, C } from '@/features/ui/kit'
@@ -33,7 +33,7 @@ export function TraderSheet({ onClose, visible }: { onClose: () => void; visible
   ]
   return (
     <Modal animationType="slide" navigationBarTranslucent onRequestClose={onClose} statusBarTranslucent transparent visible={visible}>
-      <View style={{ backgroundColor: '#000A', flex: 1, justifyContent: 'flex-end' }}>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ backgroundColor: '#000A', flex: 1, justifyContent: 'flex-end' }}>
         <Pressable accessibilityLabel="Close sheet" onPress={onClose} style={{ flex: 1 }} />
         <View style={{ backgroundColor: C.card, borderColor: C.border, borderTopLeftRadius: 24, borderTopRightRadius: 24, borderWidth: 1, gap: 12, padding: 20, paddingBottom: insets.bottom + 20 }}>
           <View style={{ alignSelf: 'center', backgroundColor: C.border, borderRadius: 2, height: 4, width: 40 }} />
@@ -83,7 +83,7 @@ export function TraderSheet({ onClose, visible }: { onClose: () => void; visible
             Watch this address
           </Btn>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   )
 }

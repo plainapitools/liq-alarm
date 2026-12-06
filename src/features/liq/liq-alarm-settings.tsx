@@ -1,20 +1,22 @@
-import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useRef, useState } from 'react'
+import Ionicons from '@expo/vector-icons/Ionicons'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useFocusEffect } from 'expo-router'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useMobileWallet } from '@wallet-ui/react-native-kit'
 import * as Notifications from 'expo-notifications'
-import { Switch, Text, Vibration, View } from 'react-native'
+import { Text, Vibration, View } from 'react-native'
 import Animated, { FadeInDown, FadeOut, LinearTransition } from 'react-native-reanimated'
-import { verifyArm } from './api'
+import { getPositions, verifyArm } from './api'
 
 import { useAppCluster } from '@/features/cluster/data-access/cluster-provider'
 import { createSignInSession } from '@/features/wallet/util/create-sign-in-session'
 import { executeWalletSignIn } from '@/features/wallet/util/execute-wallet-sign-in'
 import { ellipsify } from '@/features/wallet/util/ellipsify'
 
-import { Badge, Banner, Btn, C, Card, Label, Screen, Segmented, T } from '@/features/ui/kit'
+import { Badge, Btn, C, Card, Label, Screen, Segmented, T, Toggle } from '@/features/ui/kit'
 import { alarmOff, isAlarmOn, runCheck, setupAlarm } from './alarm'
 import { useOwner } from './use-owner'
-import { $armed, $settings, useArmed, useSettings } from './store'
+import { $armed, $settings, kv, useArmed, useSettings } from './store'
 import { formatError } from '@/features/wallet/util/format-error'
 
 export function LiqAlarmSettings() {
@@ -26,16 +28,16 @@ export function LiqAlarmSettings() {
   const { isOwn, owner } = useOwner()
   const qc = useQueryClient()
   const [pendingTest, setPendingTest] = useState(false)
-  const [toast, setToast] = useState<string | null>(null)
+  const [toast, setToast] = useState<{ ok: boolean; text: string } | null>(null)
+  const [last, setLast] = useState(0)
+  useFocusEffect(useCallback(() => setLast(kv.getNumber('lastCheck') ?? 0), []))
   const lastOn = useRef(0)
-  const say = (t: string) => {
-    setToast(t)
+  const say = (t: string, ok = true) => {
+    setToast({ ok, text: t })
     setTimeout(() => setToast(null), 2400)
   }
   const [on, setOn] = useState(false)
   const [ask, setAsk] = useState(false)
-  const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null)
-  useEffect(() => setResult(null), [owner])
   useEffect(() => {
     isAlarmOn().then(setOn, () => {})
   }, [])
@@ -84,13 +86,13 @@ export function LiqAlarmSettings() {
   }
   const runTest = async () => {
     try {
-      setResult(null)
       const r = await runCheck(true)
-      setResult({ ok: true, text: r.join(' ') })
+      void r
+      setLast(Date.now())
       say('Test alert sent. Check your notifications')
       void qc.invalidateQueries({ queryKey: ['positions'] })
     } catch (e) {
-      setResult({ ok: false, text: formatError(e) })
+      say(formatError(e), false)
     }
   }
   // One tap does the next missing step: sign (own wallet), allow notifications, then switch on.
@@ -128,30 +130,43 @@ export function LiqAlarmSettings() {
     }
   }
 
+  const q = useQuery({ enabled: !!owner, queryFn: () => getPositions(owner!), queryKey: ['positions', owner], refetchInterval: 60_000 })
+  const n = q.data?.positions.length ?? 0
+  const status = on
+    ? n
+      ? `Watching ${n} position${n === 1 ? '' : 's'}, checks about every 15 min`
+      : 'Watching this address, checks about every 15 min'
+    : ask
+      ? 'Allow notifications below to switch on'
+      : !owner
+        ? 'Pick a wallet or trader first'
+        : isOwn && !armed
+          ? 'Switching on asks you to sign once'
+          : 'Turn on to get alerts before liquidation'
+  const lastText = last ? `Last check ${Math.max(1, Math.round((Date.now() - last) / 60000))} min ago` : 'No check yet'
+
   return (
     <Screen resetKey={owner} title="Alarm" toast={toast}>
-      <Card>
-        <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' }}>
-          <View style={{ flex: 1, gap: 4 }}>
-            <Text style={T.h2}>Alarm</Text>
-            <Text style={{ color: on ? C.green : C.muted, fontSize: 14, fontWeight: '700' }}>{on ? 'On. Checks about every 15 min' : ask ? 'Allow notifications below to switch on' : !owner ? 'Pick a wallet or trader first' : isOwn && !armed ? 'Off. Switching on asks you to sign once' : 'Off. Turn on to get alerts'}</Text>
+      <Card style={{ alignItems: 'center', gap: 12, overflow: 'hidden', paddingVertical: 24 }}>
+        <View style={{ alignItems: 'center', backgroundColor: on ? C.green + '26' : C.cardHi, borderRadius: 52, height: 104, justifyContent: 'center', width: 104 }}>
+          <View style={{ alignItems: 'center', backgroundColor: on ? C.green + '33' : C.bg, borderRadius: 38, height: 76, justifyContent: 'center', width: 76 }}>
+            <Ionicons color={on ? C.green : C.muted} name={on ? 'shield-checkmark' : 'shield-outline'} size={44} />
           </View>
-          <Switch
-            accessibilityLabel="Alarm on or off"
-            disabled={!owner}
-            onValueChange={() => void toggle()}
-            style={{ transform: [{ scale: 1.3 }] }}
-            thumbColor={on ? C.text : C.muted}
-            trackColor={{ false: '#273244', true: C.green }}
-            value={on}
-          />
         </View>
-        {log ? <Text style={{ color: C.amber, fontSize: 14 }}>{log}</Text> : null}
+        <Text style={{ color: C.text, fontSize: 24, fontWeight: '800' }}>{on ? "You're protected" : 'Alarm is off'}</Text>
+        <Text style={[T.body, { color: C.muted, textAlign: 'center' }]}>{status}</Text>
+        {on ? <Text style={[T.small, { textAlign: 'center' }]}>{lastText}</Text> : null}
+        {!isOwn && owner ? <Text style={[T.small, { textAlign: 'center' }]}>Watch-only. Connect your own wallet on Home to arm it too.</Text> : null}
+        {log ? <Text style={{ color: C.amber, fontSize: 14, textAlign: 'center' }}>{log}</Text> : null}
+        <View style={{ alignItems: 'center', alignSelf: 'stretch', backgroundColor: C.cardHi, borderRadius: 16, flexDirection: 'row', justifyContent: 'space-between', marginTop: 8, paddingHorizontal: 16 }}>
+          <Text style={T.h2}>Alarm</Text>
+          <Toggle disabled={!owner} on={on} onPress={() => void toggle()} />
+        </View>
       </Card>
 
       {ask ? (
         <Animated.View entering={FadeInDown.duration(220)} exiting={FadeOut.duration(160)}>
-        <Card style={{ borderColor: C.accent }}>
+        <Card style={{ backgroundColor: C.cardHi }}>
           <Text style={T.h2}>Allow notifications</Text>
           <Text style={T.body}>Liq Alarm needs notifications to wake your phone when a position gets close to liquidation. You choose on the next screen.</Text>
           <Btn onPress={() => void allow()}>Allow notifications</Btn>
@@ -171,10 +186,6 @@ export function LiqAlarmSettings() {
             {armed ? 'Sign again' : 'Arm with wallet'}
           </Btn>
         </Card>
-      ) : owner && !on ? (
-        <Banner color={C.accent} icon="eye-outline">
-          Watch-only mode. Alerts work the same for this address. Connect your own wallet on Home to also arm it.
-        </Banner>
       ) : null}
 
       <Card>
@@ -192,11 +203,6 @@ export function LiqAlarmSettings() {
         <Btn compact icon="notifications" kind="secondary" onPress={test}>
           Test alarm now
         </Btn>
-        {result ? (
-          <Banner color={result.ok ? C.green : C.red} icon={result.ok ? 'checkmark-circle' : 'alert-circle'}>
-            {result.text}
-          </Banner>
-        ) : null}
         <Text style={T.small}>Android runs background checks about every 15 minutes, later in battery saver.</Text>
       </Card>
     </Screen>

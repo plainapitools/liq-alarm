@@ -6,7 +6,7 @@ import { Pressable, Text, Vibration, View } from 'react-native'
 
 import { ellipsify } from '@/features/wallet/util/ellipsify'
 import Animated, { FadeInDown, FadeOut, LinearTransition } from 'react-native-reanimated'
-import { Chevron, Badge, Btn, C, Card, Collapsible, CountUp, EmptyState, PositionSkeleton, RISK, Row, Screen, Stat, T, UpdatedAgo, NUM } from '@/features/ui/kit'
+import { Chevron, HeroTint, Badge, Btn, C, Card, Collapsible, CountUp, EmptyState, PositionSkeleton, RISK, Row, Screen, Stat, T, UpdatedAgo, NUM } from '@/features/ui/kit'
 import { CROWD, MiniTrack, PriceTrack } from '@/features/ui/price-track'
 import { getCrowd, getMarket, getPositions, type Position } from './api'
 import { LiqActionSheet } from './liq-action-sheet'
@@ -110,7 +110,8 @@ function PositionCard({ canAct, defaultOpen, lead, onAct, p }: { canAct: boolean
 
   return (
     <Animated.View layout={LinearTransition.duration(220)}>
-      <Card style={{ borderColor: lead ? color + '88' : C.border, gap: 12, padding: 16 }}>
+      <Card style={{ gap: 12, overflow: 'hidden', padding: 16 }}>
+        {lead ? <HeroTint color={color} /> : null}
         <Pressable
           accessibilityHint={open ? 'Collapse position' : 'Show full position'}
           accessibilityRole="button"
@@ -152,7 +153,7 @@ function PositionCard({ canAct, defaultOpen, lead, onAct, p }: { canAct: boolean
 
             <Collapsible title="Details">
               {market.data ? <Text style={T.small}>{badHourText(p, market.data)}</Text> : null}
-              <View style={{ gap: 6 }}>
+              <View style={{ gap: 2 }}>
                 {f ? <Row k="Funding rate" v={`${f.fundingPct >= 0 ? '+' : ''}${f.fundingPct.toFixed(4)}%`} /> : null}
                 {f ? <Row k="Open interest" v={usd(f.openInterestUsd)} /> : null}
               </View>

@@ -55,13 +55,9 @@ export function SettingsFeatureEntry() {
 
       <Card style={{ gap: 12 }}>
         <Label>About</Label>
-        <Row icon="phone-portrait-outline" k="App" v={Constants.expoConfig?.name ?? 'Liq Alarm'} />
         <Pressable accessibilityHint="Tap 7 times for developer options" onPress={() => setTaps(taps + 1)}>
           <Row icon="pricetag-outline" k="Version" v={packageJson.version} />
         </Pressable>
-        <Row icon="globe-outline" k="Network" v="Solana mainnet" />
-        <Row icon="analytics-outline" k="Positions" v="Jupiter Perps" />
-        <Row icon="stats-chart-outline" k="Market data" v="CoinGecko" />
         <Pressable
           accessibilityRole="link"
           onPress={() => void Linking.openURL('https://github.com/plainapitools/liq-alarm')}
@@ -70,7 +66,7 @@ export function SettingsFeatureEntry() {
           <Ionicons color={C.accent} name="logo-github" size={20} />
           <Text style={{ color: C.accent, fontSize: 15, fontWeight: '700', textDecorationLine: 'underline' }}>Source code on GitHub</Text>
         </Pressable>
-        <Text style={T.small}>Watched addresses and alarm settings stay on this phone.</Text>
+        <Text style={T.small}>Watched addresses and alarm settings stay on this phone. Prices by CoinGecko.</Text>
       </Card>
 
       {__DEV__ || taps >= 7 ? (

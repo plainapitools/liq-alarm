@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons'
 import { useFocusEffect } from 'expo-router'
 import { useCallback, useEffect, useRef, useState, type ComponentProps, type PropsWithChildren, type ReactNode } from 'react'
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View, type ScrollViewInstance, type StyleProp, type TextStyle, type ViewStyle } from 'react-native'
+import { ActivityIndicator, Keyboard, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, Text, View, type ScrollViewInstance, type StyleProp, type TextStyle, type ViewStyle } from 'react-native'
 import Animated, { Easing, FadeIn, FadeInDown, FadeOut, LinearTransition, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg'
@@ -11,8 +11,9 @@ export const C = {
   accent: '#5B8CFF',
   amber: '#F59E0B',
   bg: '#0A0E14',
-  border: '#1F2937',
+  border: 'transparent', // no outlines: depth comes from tone (see DESIGN_SPEC.md)
   card: '#111823',
+  crowd: '#FFB05C',
   cardHi: '#172131',
   green: '#22C55E',
   muted: '#A9B4C5',
@@ -37,20 +38,37 @@ export const T = {
   small: { color: C.muted, fontSize: 13, lineHeight: 18 },
 } as const
 
-/** Page with a fixed header (logo, title, optional `sub` row) and a scrolling body. `footer` sits at the bottom of short pages. `toast` shows a short message above the tab bar. */
-export function Screen({ children, footer, onRefresh, resetKey, sub, title, toast }: PropsWithChildren<{ footer?: ReactNode; onRefresh?: () => Promise<unknown>; resetKey?: string | null; sub?: ReactNode; title?: string; toast?: string | null }>) {
+/** Page with a fixed header (logo, title, optional `sub` row) over a 16px fade, and a scrolling body.
+ * `footer` sits at the bottom of short pages. `toast` is the one feedback channel, shown under the header.
+ * `keyboardEnd` scrolls to the bottom when the keyboard opens, so a field near the end stays visible. */
+export function Screen({ children, footer, keyboardEnd, onRefresh, resetKey, sub, title, toast }: PropsWithChildren<{ footer?: ReactNode; keyboardEnd?: boolean; onRefresh?: () => Promise<unknown>; resetKey?: string | null; sub?: ReactNode; title?: string; toast?: { ok: boolean; text: string } | null }>) {
   const insets = useSafeAreaInsets()
   const scroll = useRef<ScrollViewInstance>(null)
   const top = useCallback(() => scroll.current?.scrollTo({ animated: false, y: 0 }), [])
   // Always start at the top: when the tab gets focus and when the address changes (a shorter page would otherwise show blank).
   useFocusEffect(top)
   useEffect(top, [resetKey, top])
+  useEffect(() => {
+    if (!keyboardEnd) return
+    const s = Keyboard.addListener('keyboardDidShow', () => setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 60))
+    return () => s.remove()
+  }, [keyboardEnd])
   const [refreshing, setRefreshing] = useState(false)
+  const [headH, setHeadH] = useState(insets.top + 72)
   return (
-    <View style={{ backgroundColor: C.bg, flex: 1 }}>
-      <View style={{ backgroundColor: C.bg, gap: 12, paddingBottom: 8, paddingHorizontal: 20, paddingTop: insets.top + 12, zIndex: 2 }}>
+    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ backgroundColor: C.bg, flex: 1 }}>
+      <View onLayout={(e) => setHeadH(e.nativeEvent.layout.height)} style={{ backgroundColor: C.bg, gap: 12, paddingBottom: 8, paddingHorizontal: 20, paddingTop: insets.top + 12, zIndex: 2 }}>
         <Header title={title} />
         {sub}
+        <View pointerEvents="none" style={{ bottom: -16, height: 16, left: 0, position: 'absolute', right: 0 }}><Svg height="100%" preserveAspectRatio="none" viewBox="0 0 100 16" width="100%">
+          <Defs>
+            <LinearGradient id="scrim" x1="0" x2="0" y1="0" y2="1">
+              <Stop offset="0" stopColor={C.bg} stopOpacity={1} />
+              <Stop offset="1" stopColor={C.bg} stopOpacity={0} />
+            </LinearGradient>
+          </Defs>
+          <Rect fill="url(#scrim)" height={16} width={100} />
+        </Svg></View>
       </View>
       <ScrollView
         ref={scroll}
@@ -66,7 +84,7 @@ export function Screen({ children, footer, onRefresh, resetKey, sub, title, toas
                 setRefreshing(false)
               }}
               progressBackgroundColor={C.accent}
-              progressViewOffset={4}
+              progressViewOffset={8}
               refreshing={refreshing}
               tintColor="#FFFFFF"
             />
@@ -75,20 +93,21 @@ export function Screen({ children, footer, onRefresh, resetKey, sub, title, toas
         showsVerticalScrollIndicator={false}
         style={{ flex: 1 }}
       >
+        {refreshing ? <Animated.View entering={FadeIn.duration(150)} style={{ height: 48 }} /> : null}
         <Animated.View entering={FadeIn.duration(200)} style={{ flexGrow: 1, gap: 16 }}>
           {children}
         </Animated.View>
         {footer}
       </ScrollView>
       {toast ? (
-        <Animated.View entering={FadeInDown.duration(200)} exiting={FadeOut.duration(200)} pointerEvents="none" style={{ alignItems: 'center', bottom: 16, left: 20, position: 'absolute', right: 20 }}>
-          <View style={{ alignItems: 'center', backgroundColor: C.cardHi, borderColor: C.green + '88', borderRadius: 22, borderWidth: 1, flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingVertical: 12 }}>
-            <Ionicons color={C.green} name="checkmark-circle" size={20} />
-            <Text style={{ color: C.text, fontSize: 15, fontWeight: '700' }}>{toast}</Text>
+        <Animated.View entering={FadeInDown.duration(200)} exiting={FadeOut.duration(200)} pointerEvents="none" style={{ alignItems: 'center', left: 20, position: 'absolute', right: 20, top: headH + 4, zIndex: 3 }}>
+          <View style={{ alignItems: 'center', backgroundColor: C.accent, borderRadius: 22, flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingVertical: 12 }}>
+            <Ionicons color="#fff" name={toast.ok ? 'checkmark-circle' : 'alert-circle'} size={20} />
+            <Text style={{ color: '#fff', fontSize: 15, fontWeight: '700' }}>{toast.text}</Text>
           </View>
         </Animated.View>
       ) : null}
-    </View>
+    </KeyboardAvoidingView>
   )
 }
 
@@ -255,18 +274,21 @@ export function CountUp({ decimals = 1, style, suffix = '%', to }: { decimals?: 
 }
 
 export function Segmented({ onChange, options, value }: { onChange: (v: number) => void; options: number[]; value: number }) {
+  const [w, setW] = useState(0)
+  const idx = Math.max(0, options.indexOf(value))
+  const x = useSharedValue(idx)
+  useEffect(() => {
+    x.value = withTiming(idx, { duration: 200, easing: Easing.out(Easing.cubic) })
+  }, [idx, x])
+  const seg = Math.max((w - 8) / options.length, 0)
+  const st = useAnimatedStyle(() => ({ transform: [{ translateX: x.value * seg }] }))
   return (
-    <View style={{ backgroundColor: C.bg, borderColor: C.border, borderRadius: 14, borderWidth: 1, flexDirection: 'row', padding: 4 }}>
+    <View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ backgroundColor: C.bg, borderRadius: 14, flexDirection: 'row', padding: 4 }}>
+      <Animated.View style={[{ backgroundColor: C.accent, borderRadius: 10, bottom: 4, left: 4, position: 'absolute', top: 4, width: seg }, st]} />
       {options.map((o) => {
         const on = o === value
         return (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={{ selected: on }}
-            key={o}
-            onPress={() => onChange(o)}
-            style={{ alignItems: 'center', backgroundColor: on ? C.accent : 'transparent', borderRadius: 10, flex: 1, justifyContent: 'center', minHeight: 44 }}
-          >
+          <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} key={o} onPress={() => onChange(o)} style={{ alignItems: 'center', flex: 1, justifyContent: 'center', minHeight: 44 }}>
             <Text style={{ color: on ? C.text : C.muted, fontSize: 15, fontWeight: '700' }}>{`${o}%`}</Text>
           </Pressable>
         )
@@ -275,9 +297,26 @@ export function Segmented({ onChange, options, value }: { onChange: (v: number) 
   )
 }
 
+/** Our own switch: animated knob, 56x32 track, 48 high hit area. */
+export function Toggle({ disabled, on, onPress }: { disabled?: boolean; on: boolean; onPress: () => void }) {
+  const p = useSharedValue(on ? 1 : 0)
+  useEffect(() => {
+    p.value = withTiming(on ? 1 : 0, { duration: 200, easing: Easing.out(Easing.cubic) })
+  }, [on, p])
+  const knob = useAnimatedStyle(() => ({ transform: [{ translateX: p.value * 24 }] }))
+  const track = useAnimatedStyle(() => ({ backgroundColor: p.value > 0.5 ? C.green : '#2A3550' }))
+  return (
+    <Pressable accessibilityLabel="Alarm on or off" accessibilityRole="switch" accessibilityState={{ checked: on, disabled }} disabled={disabled} hitSlop={8} onPress={onPress} style={{ justifyContent: 'center', minHeight: 48, opacity: disabled ? 0.4 : 1, width: 64 }}>
+      <Animated.View style={[{ borderRadius: 16, height: 32, width: 56 }, track]}>
+        <Animated.View style={[{ backgroundColor: '#fff', borderRadius: 13, height: 26, left: 3, position: 'absolute', top: 3, width: 26 }, knob]} />
+      </Animated.View>
+    </Pressable>
+  )
+}
+
 export function Banner({ children, color, icon }: { children: ReactNode; color: string; icon: IconName }) {
   return (
-    <View style={{ alignItems: 'flex-start', backgroundColor: color + '1F', borderColor: color + '55', borderRadius: 14, borderWidth: 1, flexDirection: 'row', gap: 10, padding: 12 }}>
+    <View style={{ alignItems: 'flex-start', backgroundColor: color + '1F', borderRadius: 14, flexDirection: 'row', gap: 10, padding: 12 }}>
       <Ionicons color={color} name={icon} size={20} style={{ marginTop: 1 }} />
       <Text style={{ color: C.text, flex: 1, fontSize: 14, lineHeight: 20 }}>{children}</Text>
     </View>
@@ -292,13 +331,13 @@ export function Collapsible({ children, flat, title }: PropsWithChildren<{ flat?
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
         onPress={() => setOpen(!open)}
-        style={{ alignItems: 'center', borderColor: C.border, borderTopWidth: flat ? 0 : 1, flexDirection: 'row', justifyContent: 'space-between', minHeight: 44, paddingTop: flat ? 0 : 2 }}
+        style={{ alignItems: 'center', borderColor: C.border, flexDirection: 'row', justifyContent: 'space-between', minHeight: 44, paddingTop: flat ? 0 : 2 }}
       >
         <Text style={{ color: C.text, fontSize: 15, fontWeight: '700' }}>{title}</Text>
         <Chevron open={open} />
       </Pressable>
       {open ? (
-        <Animated.View entering={FadeInDown.duration(200)} exiting={FadeOut.duration(120)} style={{ gap: 14, paddingTop: 8 }}>
+        <Animated.View entering={FadeInDown.duration(200)} exiting={FadeOut.duration(120)} style={{ gap: 10, paddingTop: 4 }}>
           {children}
         </Animated.View>
       ) : null}
@@ -308,7 +347,7 @@ export function Collapsible({ children, flat, title }: PropsWithChildren<{ flat?
 
 export function Stat({ color, compact, label, value }: { color?: string; compact?: boolean; label: string; value: string }) {
   return (
-    <View style={{ backgroundColor: C.bg, borderColor: C.border, borderRadius: 14, borderWidth: 1, flexBasis: compact ? 0 : '47%', flexGrow: 1, gap: 2, padding: compact ? 10 : 12 }}>
+    <View style={{ backgroundColor: C.cardHi, borderRadius: 14, flexBasis: compact ? 0 : '47%', flexGrow: 1, gap: 2, padding: compact ? 10 : 12 }}>
       <Text style={T.label}>{label}</Text>
       <Text adjustsFontSizeToFit minimumFontScale={0.7} numberOfLines={1} style={{ ...NUM, color: color ?? C.text, fontSize: compact ? 16 : 18, fontWeight: '700' }}>
         {value}
@@ -424,3 +463,21 @@ export function UpdatedAgo({ at, busy, stale }: { at: number; busy?: boolean; st
     </View>
   )
 }
+
+/** Soft risk-coloured glow at the top of the hero card. */
+export function HeroTint({ color }: { color: string }) {
+  return (
+    <View pointerEvents="none" style={{ borderRadius: 20, bottom: 0, left: 0, overflow: 'hidden', position: 'absolute', right: 0, top: 0 }}>
+      <Svg height="100%" preserveAspectRatio="none" viewBox="0 0 100 100" width="100%">
+        <Defs>
+          <LinearGradient id="tint" x1="0" x2="0" y1="0" y2="1">
+            <Stop offset="0" stopColor={color} stopOpacity={0.24} />
+            <Stop offset="0.6" stopColor={color} stopOpacity={0} />
+          </LinearGradient>
+        </Defs>
+        <Rect fill="url(#tint)" height="100" width="100" />
+      </Svg>
+    </View>
+  )
+}
+

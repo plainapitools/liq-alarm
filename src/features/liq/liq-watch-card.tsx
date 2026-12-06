@@ -7,11 +7,12 @@ import { useState } from 'react'
 import { useMobileWallet } from '@wallet-ui/react-native-kit'
 import { Pressable, Text, TextInput, View } from 'react-native'
 
-import { Badge, Btn, C, Card, Label, Pill, T } from '@/features/ui/kit'
+import { Badge, Btn, C, Card, CountUp, HeroTint, Label, LiveDot, Pill, Skeleton, T } from '@/features/ui/kit'
+import { MiniTrack } from '@/features/ui/price-track'
 import { TokenIcon } from '@/features/ui/token-icon'
 import { ellipsify } from '@/features/wallet/util/ellipsify'
-import { getPositions } from './api'
-import { usd } from './risk'
+import { getMarket, getPositions } from './api'
+import { riskInfo, usd } from './risk'
 import { $selected, $watched, useSelected, useWatched } from './store'
 
 export const DEMO = [
@@ -48,23 +49,26 @@ function TraderRow({ active, address, name, onPress }: { active: boolean; addres
       accessibilityRole="button"
       accessibilityLabel={`${name}: ${desc}`}
       onPress={onPress}
-      style={({ pressed }) => ({ alignItems: 'center', backgroundColor: C.card, borderColor: active ? C.accent : C.border, borderRadius: 16, borderWidth: 1, flexDirection: 'row', gap: 12, minHeight: 64, opacity: pressed ? 0.85 : 1, padding: 12, transform: [{ scale: pressed ? 0.98 : 1 }] })}
+      style={({ pressed }) => ({ alignItems: 'center', backgroundColor: active ? C.cardHi : C.card, borderColor: active ? C.accent : C.border, borderRadius: 18, borderWidth: active ? 1.5 : 1.5, flexDirection: 'row', gap: 12, minHeight: 76, opacity: pressed ? 0.85 : 1, padding: 12, transform: [{ scale: pressed ? 0.98 : 1 }] })}
     >
-      <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'flex-start', width: 56 }}>
+      <View style={{ height: 48, width: 48 }}>
         {markets.length ? (
-          markets.map((m, i) => (
-            <View key={m} style={{ marginLeft: i ? -8 : 0 }}>
-              <TokenIcon market={m} size={32} />
-            </View>
-          ))
+          <>
+            <TokenIcon market={markets[0]} size={44} />
+            {markets[1] ? (
+              <View style={{ bottom: -2, position: 'absolute', right: -4 }}>
+                <TokenIcon market={markets[1]} size={24} />
+              </View>
+            ) : null}
+          </>
         ) : (
-          <View style={{ alignItems: 'center', backgroundColor: C.cardHi, borderRadius: 16, height: 32, justifyContent: 'center', width: 32 }}>
-            <Ionicons color={C.muted} name="person-outline" size={18} />
+          <View style={{ alignItems: 'center', backgroundColor: C.cardHi, borderRadius: 22, height: 44, justifyContent: 'center', width: 44 }}>
+            <Ionicons color={C.muted} name="person-outline" size={20} />
           </View>
         )}
       </View>
-      <View style={{ flex: 1, gap: 2 }}>
-        <View style={{ alignItems: 'center', flexDirection: 'row', gap: 8 }}>
+      <View style={{ flex: 1, gap: 0 }}>
+        <View style={{ alignItems: 'center', flexDirection: 'row', gap: 8, height: 26 }}>
           <Text style={{ color: C.text, fontSize: 16, fontWeight: '700' }}>{name}</Text>
           {active ? <Badge color={C.accent} icon="eye">WATCHING</Badge> : null}
         </View>
@@ -149,5 +153,39 @@ export function LiqWatchCard() {
         </Btn>
       ) : null}
     </Card>
+  )
+}
+
+/** Live proof on Home: the closest position of the first demo trader, as a real mini card. */
+export function LiveProof() {
+  const router = useRouter()
+  const [name, address] = DEMO[0]
+  const q = useQuery({ queryFn: () => getPositions(address), queryKey: ['positions', address], refetchInterval: 60_000 })
+  const p = q.data?.positions.length ? [...q.data.positions].sort((a, b) => a.distancePct - b.distancePct)[0] : null
+  const m = useQuery({ enabled: !!p, queryFn: () => getMarket(p!.market), queryKey: ['market', p?.market], refetchInterval: 60_000 })
+  if (!p) return q.isLoading ? <View style={{ backgroundColor: C.card, borderRadius: 20, height: 190, padding: 16 }}><Skeleton h={22} w="40%" /><View style={{ height: 12 }} /><Skeleton h={52} w="50%" /><View style={{ height: 16 }} /><Skeleton h={36} /></View> : null
+  const { color } = riskInfo(p, m.data)
+  return (
+    <Pressable
+      accessibilityLabel={`Live example: ${name}, ${p.market} ${p.distancePct.toFixed(0)} percent to liquidation`}
+      accessibilityRole="button"
+      onPress={() => {
+        $selected.set(address)
+        router.navigate('/positions')
+      }}
+      style={({ pressed }) => ({ backgroundColor: C.card, borderRadius: 20, gap: 10, overflow: 'hidden', padding: 16, transform: [{ scale: pressed ? 0.985 : 1 }] })}
+    >
+      <HeroTint color={color} />
+      <View style={{ alignItems: 'center', flexDirection: 'row', gap: 8 }}>
+        <LiveDot color={color} />
+        <Text style={T.label}>{`Live now · ${name}`}</Text>
+      </View>
+      <Text style={{ color: C.text, fontSize: 17, fontWeight: '800' }}>{`${p.market} ${p.side} ${p.leverage.toFixed(1)}x`}</Text>
+      <View style={{ alignItems: 'baseline', flexDirection: 'row', gap: 10 }}>
+        <CountUp style={{ color, fontSize: 44, fontWeight: '800', letterSpacing: -1.2, lineHeight: 50 }} to={p.distancePct} />
+        <Text style={T.label}>to liquidation</Text>
+      </View>
+      <MiniTrack p={p} />
+    </Pressable>
   )
 }

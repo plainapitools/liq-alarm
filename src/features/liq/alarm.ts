@@ -48,6 +48,7 @@ export async function runCheck(force = false): Promise<string[]> {
     await Notifications.scheduleNotificationAsync({ content: { body, data: { pubkey: n?.pubkey }, title }, trigger: { channelId: 'liq' } })
     sent.push(`${title}. ${body}`)
   }
+  kv.set('lastCheck', Date.now())
   return sent
 }
 
