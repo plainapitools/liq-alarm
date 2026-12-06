@@ -1,0 +1,101 @@
+import { Button } from 'heroui-native/button'
+import { Card } from 'heroui-native/card'
+import { Input } from 'heroui-native/input'
+import { useState } from 'react'
+import { getBase64Decoder } from '@solana/kit'
+import { useMobileWallet } from '@wallet-ui/react-native-kit'
+import { Text } from 'react-native'
+
+import { useAppCluster } from '@/features/cluster/data-access/cluster-provider'
+import { createSignInSession } from '@/features/wallet/util/create-sign-in-session'
+import { executeWalletSignIn } from '@/features/wallet/util/execute-wallet-sign-in'
+import { ellipsify } from '@/features/wallet/util/ellipsify'
+
+import { ShellUiPage } from '@/features/shell/ui/shell-ui-page'
+import { runCheck, setupAlarm } from './alarm'
+import { LiqAttribution } from './liq-attribution'
+import { $armed, $settings, useArmed, useSettings } from './store'
+import { formatError } from '@/features/wallet/util/format-error'
+
+export function LiqAlarmSettings() {
+  const s = useSettings()
+  const [log, setLog] = useState('')
+  const { account, signIn } = useMobileWallet()
+  const { cluster } = useAppCluster()
+  const armed = useArmed()
+  async function arm() {
+    if (!account) return setLog('Connect a wallet on the Wallet tab first.')
+    try {
+      const r = await executeWalletSignIn({
+        account,
+        cluster: cluster.id,
+        session: createSignInSession(),
+        signIn,
+        statement: 'Arm Liq Alarm for this wallet. This signature only proves you own the wallet. It moves no funds.',
+      })
+      $armed.set({ address: account.address.toString(), at: Date.now(), signature: getBase64Decoder().decode(r.signature) })
+      await setupAlarm()
+      setLog('')
+    } catch (e) {
+      setLog(formatError(e))
+    }
+  }
+  const num = (k: 'thresholdPct' | 'crowdPct') => (t: string) => {
+    const n = parseFloat(t)
+    if (n > 0) $settings.set({ ...s, [k]: n })
+  }
+
+  return (
+    <ShellUiPage>
+      <Card className="gap-2 p-5">
+        <Text className="text-lg font-bold text-neutral-900 dark:text-white">Arm alarm with your wallet</Text>
+        <Text className="text-muted">Sign a short Sign-In With Solana message to bind the alarm to your wallet. It works for any wallet, even one with no positions. No funds move.</Text>
+        {armed ? <Text className="font-semibold text-green-600">{`Alarm armed by ${ellipsify(armed.address)} (signed)`}</Text> : null}
+        <Button onPress={arm}>{armed ? 'Sign again' : 'Arm alarm'}</Button>
+      </Card>
+      <Card className="gap-2 p-5">
+        <Text className="text-neutral-900 dark:text-white">Warn me when liquidation is closer than (%)</Text>
+        <Input defaultValue={String(s.thresholdPct)} keyboardType="decimal-pad" onChangeText={num('thresholdPct')} />
+        <Text className="text-neutral-900 dark:text-white">Warn me when price is within (%) of a big crowd level</Text>
+        <Input defaultValue={String(s.crowdPct)} keyboardType="decimal-pad" onChangeText={num('crowdPct')} />
+        <Text className="text-muted">
+          Android runs the background check about every 15 minutes at best, not in real time. It can be later when the phone is in battery saver.
+        </Text>
+        <Button
+          onPress={async () => {
+            try {
+              const st = await setupAlarm()
+              setLog(st === 'granted' ? 'Alarm on. Background check registered (about every 15 min).' : 'Notification permission denied.')
+            } catch (e) {
+              setLog(formatError(e))
+            }
+          }}
+        >
+          Turn alarm on
+        </Button>
+        <Button
+          onPress={async () => {
+            try {
+              await setupAlarm()
+              setLog('Checking real data...')
+              setLog((await runCheck(true)).join('\n'))
+            } catch (e) {
+              setLog(formatError(e))
+            }
+          }}
+          variant="outline"
+        >
+          Test alarm now
+        </Button>
+        {log ? <Text className="text-neutral-700 dark:text-neutral-300">{log}</Text> : null}
+      </Card>
+      <Card className="gap-2 p-5">
+        <Text className="text-neutral-900 dark:text-white">Developer option, off by default. Lets the action sheet build a transaction for a watched (not owned) position, to show the wallet sign sheet in a demo. The wallet cannot sign for an address it does not own.</Text>
+        <Button onPress={() => $settings.set({ ...s, devSign: !s.devSign })} variant={s.devSign ? 'danger' : 'outline'}>
+          {s.devSign ? 'Dev signing (testing only): ON' : 'Dev signing (testing only): off'}
+        </Button>
+      </Card>
+      <LiqAttribution />
+    </ShellUiPage>
+  )
+}
