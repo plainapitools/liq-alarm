@@ -13,7 +13,7 @@ import { ShellUiThemeStatusBar } from '@/features/shell/ui/shell-ui-theme-status
 
 // One identity for connect, sign-in and transactions. The icon is served at <uri>/icon.png.
 const identity: AppIdentity = { icon: 'icon.png', name: 'Liq Alarm', uri: 'https://liq-alarm-api.vercel.app' }
-const queryClient = new QueryClient()
+const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, retryDelay: 700 } } })
 const clusterConfig = createClusterProps()
 
 export function AppProviders({ children }: { children: ReactNode }) {

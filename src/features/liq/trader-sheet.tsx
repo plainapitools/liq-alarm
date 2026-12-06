@@ -18,6 +18,7 @@ export function TraderSheet({ onClose, visible }: { onClose: () => void; visible
   const watched = useWatched()
   const insets = useSafeAreaInsets()
   const [text, setText] = useState('')
+  const [focus, setFocus] = useState(false)
   const value = text.trim()
   const valid = isAddress(value)
   const pick = (a: string | null) => {
@@ -36,7 +37,7 @@ export function TraderSheet({ onClose, visible }: { onClose: () => void; visible
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ backgroundColor: '#000A', flex: 1, justifyContent: 'flex-end' }}>
         <Pressable accessibilityLabel="Close sheet" onPress={onClose} style={{ flex: 1 }} />
         <View style={{ backgroundColor: C.card, borderColor: C.border, borderTopLeftRadius: 24, borderTopRightRadius: 24, borderWidth: 1, gap: 12, padding: 20, paddingBottom: insets.bottom + 20 }}>
-          <View style={{ alignSelf: 'center', backgroundColor: C.border, borderRadius: 2, height: 4, width: 40 }} />
+          <View style={{ alignSelf: 'center', backgroundColor: '#4A5878', borderRadius: 3, height: 5, width: 44 }} />
           <Text style={{ color: C.text, fontSize: 22, fontWeight: '800' }}>Choose an address</Text>
           {rows.map((r) => {
             const on = (selected ?? null) === r.address || (r.address === null && !selected)
@@ -57,11 +58,13 @@ export function TraderSheet({ onClose, visible }: { onClose: () => void; visible
               </Pressable>
             )
           })}
-          <View style={{ alignItems: 'center', backgroundColor: C.bg, borderColor: value && !valid ? C.red : C.border, borderRadius: 14, borderWidth: 1, flexDirection: 'row', minHeight: 52, paddingLeft: 14 }}>
+          <View style={{ alignItems: 'center', backgroundColor: C.bg, borderColor: value && !valid ? C.red : focus ? C.accent : 'transparent', borderRadius: 14, borderWidth: 2, flexDirection: 'row', minHeight: 52, paddingLeft: 12 }}>
             <TextInput
               autoCapitalize="none"
               autoCorrect={false}
+              onBlur={() => setFocus(false)}
               onChangeText={setText}
+              onFocus={() => setFocus(true)}
               placeholder="Paste a Solana address"
               placeholderTextColor={C.muted}
               selectionColor={C.accent}

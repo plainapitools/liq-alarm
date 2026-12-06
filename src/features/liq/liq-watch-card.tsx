@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
 import { useMobileWallet } from '@wallet-ui/react-native-kit'
-import { Pressable, Text, TextInput, View } from 'react-native'
+import { Pressable, Text, TextInput, Vibration, View } from 'react-native'
 
 import { Badge, Btn, C, Card, CountUp, HeroTint, Label, LiveDot, Pill, Skeleton, T } from '@/features/ui/kit'
 import { MiniTrack } from '@/features/ui/price-track'
@@ -28,6 +28,7 @@ export function TraderChips() {
     <View style={{ gap: 10 }}>
       {DEMO.map(([name, a]) => (
         <TraderRow active={selected === a} address={a} key={a} name={name} onPress={() => {
+          Vibration.vibrate(8)
           $selected.set(a)
           router.navigate('/positions')
         }} />
@@ -49,7 +50,7 @@ function TraderRow({ active, address, name, onPress }: { active: boolean; addres
       accessibilityRole="button"
       accessibilityLabel={`${name}: ${desc}`}
       onPress={onPress}
-      style={({ pressed }) => ({ alignItems: 'center', backgroundColor: active ? C.cardHi : C.card, borderColor: active ? C.accent : C.border, borderRadius: 18, borderWidth: active ? 1.5 : 1.5, flexDirection: 'row', gap: 12, minHeight: 76, opacity: pressed ? 0.85 : 1, padding: 12, transform: [{ scale: pressed ? 0.98 : 1 }] })}
+      style={({ pressed }) => ({ alignItems: 'center', backgroundColor: active ? C.cardHi : C.card, borderColor: active ? C.accent : C.border, borderRadius: 18, borderWidth: 1.5, flexDirection: 'row', gap: 12, minHeight: 76, opacity: pressed ? 0.85 : 1, padding: 12, transform: [{ scale: pressed ? 0.98 : 1 }] })}
     >
       <View style={{ height: 48, width: 48 }}>
         {markets.length ? (
@@ -70,7 +71,12 @@ function TraderRow({ active, address, name, onPress }: { active: boolean; addres
       <View style={{ flex: 1, gap: 0 }}>
         <View style={{ alignItems: 'center', flexDirection: 'row', gap: 8, height: 26 }}>
           <Text style={{ color: C.text, fontSize: 16, fontWeight: '700' }}>{name}</Text>
-          {active ? <Badge color={C.accent} icon="eye">WATCHING</Badge> : null}
+          {active ? (
+            <View style={{ alignItems: 'center', flexDirection: 'row', gap: 4, marginLeft: 6 }}>
+              <Ionicons color={C.accent} name="eye" size={14} />
+              <Text style={{ color: C.accent, fontSize: 11, fontWeight: '800', letterSpacing: 0.8 }}>WATCHING</Text>
+            </View>
+          ) : null}
         </View>
         <Text numberOfLines={1} style={{ color: C.muted, fontSize: 13 }}>{desc}</Text>
       </View>
@@ -84,6 +90,7 @@ function TraderRow({ active, address, name, onPress }: { active: boolean; addres
 
 export function LiqWatchCard() {
   const [text, setText] = useState('')
+  const [focus, setFocus] = useState(false)
   const router = useRouter()
   const watched = useWatched()
   const selected = useSelected()
@@ -102,12 +109,15 @@ export function LiqWatchCard() {
     <Card>
       <Text style={T.h2}>Watch any address</Text>
       <Text style={T.small}>Read-only. Paste a Solana address to see its Jupiter Perps risk.</Text>
-      <View style={{ alignItems: 'center', backgroundColor: C.bg, borderColor: value && !valid ? C.red : C.border, borderRadius: 14, borderWidth: 1, flexDirection: 'row', minHeight: 52, paddingLeft: 14 }}>
+      <Label>Solana address</Label>
+      <View style={{ alignItems: 'center', backgroundColor: C.bg, borderColor: value && !valid ? C.red : focus ? C.accent : 'transparent', borderRadius: 14, borderWidth: 2, flexDirection: 'row', marginTop: -8, minHeight: 52, paddingLeft: 12 }}>
         <TextInput
           autoCapitalize="none"
           autoCorrect={false}
+          onBlur={() => setFocus(false)}
           onChangeText={setText}
-          placeholder="Solana address"
+          onFocus={() => setFocus(true)}
+          placeholder="Paste or type an address"
           placeholderTextColor={C.muted}
           selectionColor={C.accent}
           style={{ color: C.text, flex: 1, fontSize: 15, paddingVertical: 12 }}
@@ -163,11 +173,14 @@ export function LiveProof() {
   const q = useQuery({ queryFn: () => getPositions(address), queryKey: ['positions', address], refetchInterval: 60_000 })
   const p = q.data?.positions.length ? [...q.data.positions].sort((a, b) => a.distancePct - b.distancePct)[0] : null
   const m = useQuery({ enabled: !!p, queryFn: () => getMarket(p!.market), queryKey: ['market', p?.market], refetchInterval: 60_000 })
-  if (!p) return q.isLoading ? <View style={{ backgroundColor: C.card, borderRadius: 20, height: 190, padding: 16 }}><Skeleton h={22} w="40%" /><View style={{ height: 12 }} /><Skeleton h={52} w="50%" /><View style={{ height: 16 }} /><Skeleton h={36} /></View> : null
-  const { color } = riskInfo(p, m.data)
+  if (!p) return q.isLoading ? <View style={{ backgroundColor: C.card, borderRadius: 20, height: 190, padding: 16 }}><Skeleton h={22} w="40%" /><View style={{ height: 12 }} /><Skeleton h={52} w="50%" /><View style={{ height: 16 }} /><Skeleton h={36} /></View> : q.isError ? <View style={{ alignItems: 'center', backgroundColor: C.card, borderRadius: 20, flexDirection: 'row', gap: 10, minHeight: 72, padding: 16 }}><Ionicons color={C.amber} name="cloud-offline-outline" size={22} /><Text style={{ color: C.text, flex: 1, fontSize: 14, lineHeight: 20 }}>Offline. The live example needs a connection.</Text></View> : null
+  const { color: live } = riskInfo(p, m.data)
+  const off = q.isError || q.failureCount > 0
+  const color = off ? C.amber : live
+  const ago = Math.max(1, Math.round((Date.now() - q.dataUpdatedAt) / 60000))
   return (
     <Pressable
-      accessibilityLabel={`Live example: ${name}, ${p.market} ${p.distancePct.toFixed(0)} percent to liquidation`}
+      accessibilityLabel={`${off ? 'Offline, last data' : 'Live example'}: ${name}, ${p.market} ${p.distancePct.toFixed(0)} percent to liquidation`}
       accessibilityRole="button"
       onPress={() => {
         $selected.set(address)
@@ -177,8 +190,8 @@ export function LiveProof() {
     >
       <HeroTint color={color} />
       <View style={{ alignItems: 'center', flexDirection: 'row', gap: 8 }}>
-        <LiveDot color={color} />
-        <Text style={T.label}>{`Live now · ${name}`}</Text>
+        {off ? <Ionicons color={C.amber} name="cloud-offline-outline" size={16} /> : <LiveDot color={color} />}
+        <Text style={[T.label, off && { color: C.amber }]}>{off ? `Offline · last data ${ago} min ago` : `Live now · ${name}`}</Text>
       </View>
       <Text style={{ color: C.text, fontSize: 17, fontWeight: '800' }}>{`${p.market} ${p.side} ${p.leverage.toFixed(1)}x`}</Text>
       <View style={{ alignItems: 'baseline', flexDirection: 'row', gap: 10 }}>

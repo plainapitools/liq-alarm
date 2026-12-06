@@ -29,7 +29,10 @@ export type CrowdLevel = { price: number; usd: number; side: Side; distancePct: 
 export type Crowd = { symbol: string; price: number; levels: CrowdLevel[]; snapshotAt?: number }
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(API_BASE + path, init)
+  // Give up after 8 s so an offline phone shows the offline banner quickly instead of spinning.
+  const ctl = new AbortController()
+  const timer = setTimeout(() => ctl.abort(), 8000)
+  const res = await fetch(API_BASE + path, { ...init, signal: ctl.signal }).finally(() => clearTimeout(timer))
   const body = await res.json().catch(() => ({}))
   if (!res.ok) throw new Error(body?.error ?? `Backend ${res.status}`)
   return body as T

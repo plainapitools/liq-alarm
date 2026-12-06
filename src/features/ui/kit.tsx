@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons'
 import { useFocusEffect } from 'expo-router'
 import { useCallback, useEffect, useRef, useState, type ComponentProps, type PropsWithChildren, type ReactNode } from 'react'
 import { ActivityIndicator, Keyboard, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, Text, View, type ScrollViewInstance, type StyleProp, type TextStyle, type ViewStyle } from 'react-native'
-import Animated, { Easing, FadeIn, FadeInDown, FadeOut, LinearTransition, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated'
+import Animated, { Easing, FadeIn, FadeInDown, FadeOut, LinearTransition, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg'
 
@@ -54,10 +54,9 @@ export function Screen({ children, footer, keyboardEnd, onRefresh, resetKey, sub
     return () => s.remove()
   }, [keyboardEnd])
   const [refreshing, setRefreshing] = useState(false)
-  const [headH, setHeadH] = useState(insets.top + 72)
-  return (
+    return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ backgroundColor: C.bg, flex: 1 }}>
-      <View onLayout={(e) => setHeadH(e.nativeEvent.layout.height)} style={{ backgroundColor: C.bg, gap: 12, paddingBottom: 8, paddingHorizontal: 20, paddingTop: insets.top + 12, zIndex: 2 }}>
+      <View style={{ backgroundColor: C.bg, gap: 12, paddingBottom: 8, paddingHorizontal: 20, paddingTop: insets.top + 12, zIndex: 2 }}>
         <Header title={title} />
         {sub}
         <View pointerEvents="none" style={{ bottom: -16, height: 16, left: 0, position: 'absolute', right: 0 }}><Svg height="100%" preserveAspectRatio="none" viewBox="0 0 100 16" width="100%">
@@ -77,33 +76,38 @@ export function Screen({ children, footer, keyboardEnd, onRefresh, resetKey, sub
         refreshControl={
           onRefresh ? (
             <RefreshControl
-              colors={['#FFFFFF']}
+              colors={['transparent']}
               onRefresh={async () => {
                 setRefreshing(true)
                 await onRefresh().catch(() => {})
                 setRefreshing(false)
               }}
-              progressBackgroundColor={C.accent}
-              progressViewOffset={8}
+              progressBackgroundColor="transparent"
+              progressViewOffset={-120}
               refreshing={refreshing}
-              tintColor="#FFFFFF"
+              tintColor="transparent"
             />
           ) : undefined
         }
         showsVerticalScrollIndicator={false}
         style={{ flex: 1 }}
       >
-        {refreshing ? <Animated.View entering={FadeIn.duration(150)} style={{ height: 48 }} /> : null}
+        {refreshing ? (
+          <Animated.View entering={FadeIn.duration(150)} style={{ alignItems: 'center', flexDirection: 'row', gap: 10, height: 48, justifyContent: 'center' }}>
+            <ActivityIndicator color={C.accent} />
+            <Text style={{ color: C.muted, fontSize: 14, fontWeight: '600' }}>Refreshing</Text>
+          </Animated.View>
+        ) : null}
         <Animated.View entering={FadeIn.duration(200)} style={{ flexGrow: 1, gap: 16 }}>
           {children}
         </Animated.View>
         {footer}
       </ScrollView>
       {toast ? (
-        <Animated.View entering={FadeInDown.duration(200)} exiting={FadeOut.duration(200)} pointerEvents="none" style={{ alignItems: 'center', left: 20, position: 'absolute', right: 20, top: headH + 4, zIndex: 3 }}>
-          <View style={{ alignItems: 'center', backgroundColor: C.accent, borderRadius: 22, flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingVertical: 12 }}>
-            <Ionicons color="#fff" name={toast.ok ? 'checkmark-circle' : 'alert-circle'} size={20} />
-            <Text style={{ color: '#fff', fontSize: 15, fontWeight: '700' }}>{toast.text}</Text>
+        <Animated.View entering={FadeInDown.duration(200)} exiting={FadeOut.duration(200)} pointerEvents="none" style={{ paddingBottom: 12, paddingHorizontal: 20, paddingTop: 4 }}>
+          <View style={{ alignItems: 'center', backgroundColor: '#1E2A3D', borderRadius: 16, flexDirection: 'row', gap: 10, minHeight: 52, paddingHorizontal: 16, paddingVertical: 12 }}>
+            <Ionicons color={toast.ok ? C.green : C.amber} name={toast.ok ? 'checkmark-circle' : 'alert-circle'} size={22} />
+            <Text style={{ color: C.text, flex: 1, fontSize: 15, fontWeight: '600' }}>{toast.text}</Text>
           </View>
         </Animated.View>
       ) : null}
@@ -142,7 +146,7 @@ function Header({ title }: { title?: string }) {
 
 export function Card({ children, style }: PropsWithChildren<{ style?: StyleProp<ViewStyle> }>) {
   return (
-    <View style={[{ backgroundColor: C.card, borderColor: C.border, borderRadius: 20, borderWidth: 1, gap: 16, padding: 20 }, style]}>
+    <View style={[{ backgroundColor: C.card, borderRadius: 20, gap: 16, padding: 20 }, style]}>
       {children}
     </View>
   )
@@ -236,7 +240,7 @@ export function Pill({
 function Pulse({ children }: PropsWithChildren) {
   const o = useSharedValue(1)
   useEffect(() => {
-    o.value = withRepeat(withTiming(0.55, { duration: 900, easing: Easing.inOut(Easing.ease) }), -1, true)
+    o.value = withRepeat(withTiming(0.8, { duration: 900, easing: Easing.inOut(Easing.ease) }), -1, true)
   }, [o])
   const st = useAnimatedStyle(() => ({ opacity: o.value }))
   return <Animated.View style={st}>{children}</Animated.View>
@@ -297,18 +301,23 @@ export function Segmented({ onChange, options, value }: { onChange: (v: number) 
   )
 }
 
-/** Our own switch: animated knob, 56x32 track, 48 high hit area. */
-export function Toggle({ disabled, on, onPress }: { disabled?: boolean; on: boolean; onPress: () => void }) {
+/** Our own switch: animated knob, 56x32 track, 48 high hit area, with an ON / OFF word so the state never relies on colour alone. */
+export function Toggle({ disabled, nudge, on, onPress }: { disabled?: boolean; nudge?: number; on: boolean; onPress: () => void }) {
   const p = useSharedValue(on ? 1 : 0)
+  const sh = useSharedValue(0)
   useEffect(() => {
     p.value = withTiming(on ? 1 : 0, { duration: 200, easing: Easing.out(Easing.cubic) })
   }, [on, p])
-  const knob = useAnimatedStyle(() => ({ transform: [{ translateX: p.value * 24 }] }))
-  const track = useAnimatedStyle(() => ({ backgroundColor: p.value > 0.5 ? C.green : '#2A3550' }))
+  useEffect(() => {
+    if (nudge) sh.value = withSequence(withTiming(-7, { duration: 60 }), withTiming(7, { duration: 90 }), withTiming(-5, { duration: 80 }), withTiming(0, { duration: 70 }))
+  }, [nudge, sh])
+  const knob = useAnimatedStyle(() => ({ transform: [{ translateX: p.value * 24 }], backgroundColor: p.value > 0.5 ? '#fff' : '#C9D2E0' }))
+  const track = useAnimatedStyle(() => ({ backgroundColor: p.value > 0.5 ? C.green : '#3A4766', transform: [{ translateX: sh.value }] }))
   return (
-    <Pressable accessibilityLabel="Alarm on or off" accessibilityRole="switch" accessibilityState={{ checked: on, disabled }} disabled={disabled} hitSlop={8} onPress={onPress} style={{ justifyContent: 'center', minHeight: 48, opacity: disabled ? 0.4 : 1, width: 64 }}>
+    <Pressable accessibilityLabel="Alarm on or off" accessibilityRole="switch" accessibilityState={{ checked: on, disabled }} disabled={disabled} hitSlop={8} onPress={onPress} style={{ alignItems: 'center', flexDirection: 'row', gap: 10, minHeight: 48, opacity: disabled ? 0.4 : 1 }}>
+      <Text style={{ color: on ? C.green : C.muted, fontSize: 13, fontWeight: '800', letterSpacing: 0.8, width: 28 }}>{on ? 'ON' : 'OFF'}</Text>
       <Animated.View style={[{ borderRadius: 16, height: 32, width: 56 }, track]}>
-        <Animated.View style={[{ backgroundColor: '#fff', borderRadius: 13, height: 26, left: 3, position: 'absolute', top: 3, width: 26 }, knob]} />
+        <Animated.View style={[{ borderRadius: 13, height: 26, left: 3, position: 'absolute', top: 3, width: 26 }, knob]} />
       </Animated.View>
     </Pressable>
   )
@@ -345,13 +354,17 @@ export function Collapsible({ children, flat, title }: PropsWithChildren<{ flat?
   )
 }
 
-export function Stat({ color, compact, label, value }: { color?: string; compact?: boolean; label: string; value: string }) {
+export function Stat({ color, compact, count, label, value }: { color?: string; compact?: boolean; count?: number; label: string; value: string }) {
   return (
     <View style={{ backgroundColor: C.cardHi, borderRadius: 14, flexBasis: compact ? 0 : '47%', flexGrow: 1, gap: 2, padding: compact ? 10 : 12 }}>
       <Text style={T.label}>{label}</Text>
-      <Text adjustsFontSizeToFit minimumFontScale={0.7} numberOfLines={1} style={{ ...NUM, color: color ?? C.text, fontSize: compact ? 16 : 18, fontWeight: '700' }}>
-        {value}
-      </Text>
+      {count != null ? (
+        <CountUp style={{ color: color ?? C.text, fontSize: compact ? 16 : 18, fontWeight: '700' }} to={count} />
+      ) : (
+        <Text adjustsFontSizeToFit minimumFontScale={0.7} numberOfLines={1} style={{ ...NUM, color: color ?? C.text, fontSize: compact ? 16 : 18, fontWeight: '700' }}>
+          {value}
+        </Text>
+      )}
     </View>
   )
 }
@@ -392,6 +405,19 @@ export function Skeleton({ h, r = 12, w = '100%' }: { h: number; r?: number; w?:
           <Rect fill="url(#shim)" height={h} width={140} />
         </Svg>
       </Animated.View>
+    </View>
+  )
+}
+
+/** Placeholder for the three summary tiles. */
+export function SummarySkeleton() {
+  return (
+    <View style={{ flexDirection: 'row', gap: 8, height: 68 }}>
+      {[0, 1, 2].map((i) => (
+        <View key={i} style={{ flex: 1 }}>
+          <Skeleton h={68} r={14} />
+        </View>
+      ))}
     </View>
   )
 }

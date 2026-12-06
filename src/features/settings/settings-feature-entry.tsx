@@ -24,9 +24,17 @@ export function SettingsFeatureEntry() {
 
   return (
     <Screen title="Settings">
-      <Card>
+      <Card style={{ gap: 14 }}>
         <Label>Wallet</Label>
-        <Text style={{ color: C.text, fontSize: 16, fontWeight: '700' }}>{account ? `${account.label ?? 'Wallet'} · ${ellipsify(account.address)}` : 'Not connected'}</Text>
+        <View style={{ alignItems: 'center', flexDirection: 'row', gap: 12 }}>
+          <View style={{ alignItems: 'center', backgroundColor: C.cardHi, borderRadius: 14, height: 48, justifyContent: 'center', width: 48 }}>
+            <Ionicons color={account ? C.green : C.muted} name="wallet-outline" size={24} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: C.text, fontSize: 16, fontWeight: '700' }}>{account ? account.label ?? 'Wallet' : 'Not connected'}</Text>
+            <Text style={T.small}>{account ? ellipsify(account.address) : 'Connect to watch your own positions'}</Text>
+          </View>
+        </View>
         {account ? (
           <Btn compact kind="secondary" onPress={() => void disconnect()}>
             Disconnect wallet
@@ -38,19 +46,20 @@ export function SettingsFeatureEntry() {
         )}
       </Card>
 
-      <Card>
-        <Label>Notifications</Label>
-        {perm ? (
-          <Badge color={perm === 'granted' ? C.green : C.amber} icon={perm === 'granted' ? 'checkmark-circle' : 'alert-circle'}>
-            {perm === 'granted' ? 'ALLOWED' : perm === 'ask' ? 'NOT ASKED YET' : 'BLOCKED'}
-          </Badge>
-        ) : null}
-        <Text style={T.small}>
-          {perm === 'granted' ? 'Alarm alerts can reach your lock screen.' : 'Turn the alarm on from the Alarm tab to be asked, or change it in system settings.'}
-        </Text>
-        <Btn compact kind="secondary" onPress={() => void Linking.openSettings()}>
-          Open system settings
-        </Btn>
+      <Card style={{ gap: 14 }}>
+        <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' }}>
+          <Label>Notifications</Label>
+          {perm ? <Badge color={perm === 'granted' ? C.green : C.amber}>{perm === 'granted' ? 'ALLOWED' : perm === 'ask' ? 'NOT ASKED' : 'BLOCKED'}</Badge> : null}
+        </View>
+        <View style={{ alignItems: 'center', flexDirection: 'row', gap: 12 }}>
+          <View style={{ alignItems: 'center', backgroundColor: C.cardHi, borderRadius: 14, height: 48, justifyContent: 'center', width: 48 }}>
+            <Ionicons color={perm === 'granted' ? C.green : C.amber} name={perm === 'granted' ? 'notifications' : 'notifications-off-outline'} size={24} />
+          </View>
+          <Text style={{ color: C.text, flex: 1, fontSize: 15, lineHeight: 21 }}>
+            {perm === 'granted' ? 'Alarm alerts can reach your lock screen.' : 'Switch the alarm on in the Alarm tab and Android will ask.'}
+          </Text>
+        </View>
+        <LinkRow icon="settings-outline" onPress={() => void Linking.openSettings()} text="Open system settings" />
       </Card>
 
       <Card style={{ gap: 12 }}>
@@ -58,14 +67,7 @@ export function SettingsFeatureEntry() {
         <Pressable accessibilityHint="Tap 7 times for developer options" onPress={() => setTaps(taps + 1)}>
           <Row icon="pricetag-outline" k="Version" v={packageJson.version} />
         </Pressable>
-        <Pressable
-          accessibilityRole="link"
-          onPress={() => void Linking.openURL('https://github.com/plainapitools/liq-alarm')}
-          style={{ alignItems: 'center', flexDirection: 'row', gap: 6, minHeight: 44 }}
-        >
-          <Ionicons color={C.accent} name="logo-github" size={20} />
-          <Text style={{ color: C.accent, fontSize: 15, fontWeight: '700', textDecorationLine: 'underline' }}>Source code on GitHub</Text>
-        </Pressable>
+        <LinkRow icon="logo-github" onPress={() => void Linking.openURL('https://github.com/plainapitools/liq-alarm')} text="Source code on GitHub" />
         <Text style={T.small}>Watched addresses and alarm settings stay on this phone. Prices by CoinGecko.</Text>
       </Card>
 
@@ -90,5 +92,16 @@ export function SettingsFeatureEntry() {
       </Card>
       ) : null}
     </Screen>
+  )
+}
+
+/** Tappable row: icon tile, label, arrow. Used instead of a bare underlined link. */
+function LinkRow({ icon, onPress, text }: { icon: React.ComponentProps<typeof Ionicons>['name']; onPress: () => void; text: string }) {
+  return (
+    <Pressable accessibilityRole="link" onPress={onPress} style={({ pressed }) => ({ alignItems: 'center', backgroundColor: C.cardHi, borderRadius: 14, flexDirection: 'row', gap: 12, minHeight: 52, opacity: pressed ? 0.8 : 1, paddingHorizontal: 14 })}>
+      <Ionicons color={C.accent} name={icon} size={22} />
+      <Text style={{ color: C.text, flex: 1, fontSize: 15, fontWeight: '700' }}>{text}</Text>
+      <Ionicons color={C.muted} name="open-outline" size={18} />
+    </Pressable>
   )
 }

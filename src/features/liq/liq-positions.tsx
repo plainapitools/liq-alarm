@@ -5,8 +5,8 @@ import { useEffect, useState } from 'react'
 import { Pressable, Text, Vibration, View } from 'react-native'
 
 import { ellipsify } from '@/features/wallet/util/ellipsify'
-import Animated, { FadeInDown, FadeOut, LinearTransition } from 'react-native-reanimated'
-import { Chevron, HeroTint, Badge, Btn, C, Card, Collapsible, CountUp, EmptyState, PositionSkeleton, RISK, Row, Screen, Stat, T, UpdatedAgo, NUM } from '@/features/ui/kit'
+import Animated, { FadeIn, LinearTransition, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
+import { Chevron, HeroTint, Badge, Btn, C, Card, Collapsible, CountUp, EmptyState, PositionSkeleton, RISK, Row, Screen, Stat, SummarySkeleton, T, UpdatedAgo, NUM } from '@/features/ui/kit'
 import { CROWD, MiniTrack, PriceTrack } from '@/features/ui/price-track'
 import { getCrowd, getMarket, getPositions, type Position } from './api'
 import { LiqActionSheet } from './liq-action-sheet'
@@ -35,14 +35,15 @@ export function LiqPositions() {
   }, [open, q.data]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const router = useRouter()
-  const stale = !!q.data && (q.isError || q.failureCount > 0)
+  const failing = q.isError || q.failureCount > 0
+  const stale = !!q.data && failing
   const src = owner ? (
     <View style={{ alignItems: 'center', flexDirection: 'row', gap: 12, marginTop: -4, minHeight: 44 }}>
       <Pressable
         accessibilityHint="Choose another address"
         accessibilityRole="button"
         onPress={() => setPick(true)}
-        style={({ pressed }) => ({ alignItems: 'center', backgroundColor: C.card, borderColor: C.border, borderRadius: 22, borderWidth: 1, flexDirection: 'row', gap: 8, minHeight: 44, opacity: pressed ? 0.85 : 1, paddingHorizontal: 12 })}
+        style={({ pressed }) => ({ alignItems: 'center', backgroundColor: C.card, borderRadius: 22, flexDirection: 'row', gap: 8, minHeight: 44, opacity: pressed ? 0.85 : 1, paddingHorizontal: 12 })}
       >
         <Ionicons color={C.accent} name={isOwn ? 'wallet-outline' : 'eye-outline'} size={16} />
         <Text style={{ color: C.text, fontSize: 14, fontWeight: '600' }}>{isOwn ? `Your wallet ${ellipsify(owner)}` : ellipsify(owner)}</Text>
@@ -61,16 +62,17 @@ export function LiqPositions() {
           <Btn onPress={() => router.navigate('/')}>Go to Home</Btn>
         </EmptyState>
       ) : null}
-      {q.isLoading ? (
+      {q.isLoading && !failing ? (
         <>
+          <SummarySkeleton />
           <PositionSkeleton />
           <PositionSkeleton />
         </>
       ) : null}
-      {owner && q.isError ? (
-        <View style={{ alignItems: 'center', backgroundColor: C.amber + '1F', borderColor: C.amber + '66', borderRadius: 16, borderWidth: 1, flexDirection: 'row', gap: 10, height: 68, paddingLeft: 14, paddingRight: 12 }}>
+      {owner && failing ? (
+        <View style={{ alignItems: 'center', backgroundColor: C.amber + '1F', borderRadius: 16, flexDirection: 'row', gap: 10, height: 68, paddingLeft: 14, paddingRight: 12 }}>
           <Ionicons color={C.amber} name="cloud-offline-outline" size={22} />
-          <Text style={{ color: C.text, flex: 1, fontSize: 14, lineHeight: 19 }}>{q.data ? "Can't reach server. Showing last data." : "Can't reach server."}</Text>
+          <Text style={{ color: C.text, flex: 1, fontSize: 14, lineHeight: 19 }}>{q.data ? "Can't reach server. Showing last data." : "Can't reach server. Check your connection."}</Text>
           <Btn busy={q.isFetching} compact kind="secondary" onPress={() => void q.refetch()} style={{ minHeight: 44, paddingHorizontal: 16 }}>
             Retry
           </Btn>
@@ -78,7 +80,7 @@ export function LiqPositions() {
       ) : positions.length ? (
         <View style={{ flexDirection: 'row', gap: 8, height: 68 }}>
           <Stat compact label="Total size" value={usd(total)} />
-          <Stat color={closest != null && closest < 25 ? C.red : C.text} compact label="Closest" value={closest != null ? `${closest.toFixed(1)}%` : ''} />
+          <Stat color={closest != null && closest < 25 ? C.red : C.text} compact count={closest ?? undefined} label="Closest" value={closest != null ? `${closest.toFixed(1)}%` : ''} />
           <Stat compact label="Positions" value={String(positions.length)} />
         </View>
       ) : null}
@@ -101,6 +103,24 @@ export function LiqPositions() {
 
 function PositionCard({ canAct, defaultOpen, lead, onAct, p }: { canAct: boolean; defaultOpen: boolean; lead?: boolean; onAct: () => void; p: Position }) {
   const [open, setOpen] = useState(defaultOpen)
+  const [closing, setClosing] = useState(false)
+  const fade = useSharedValue(1)
+  const fadeSt = useAnimatedStyle(() => ({ opacity: fade.value }))
+  // Collapse in two steps: the body fades out first (140 ms), then the card shrinks, so no text smears across the track.
+  const toggle = () => {
+    Vibration.vibrate(8)
+    if (open) {
+      setClosing(true)
+      fade.value = withTiming(0, { duration: 140 })
+      setTimeout(() => {
+        setOpen(false)
+        setClosing(false)
+      }, 150)
+    } else {
+      fade.value = 1
+      setOpen(true)
+    }
+  }
   const market = useQuery({ queryFn: () => getMarket(p.market), queryKey: ['market', p.market], refetchInterval })
   const crowd = useQuery({ queryFn: () => getCrowd(p.market), queryKey: ['crowd', p.market], refetchInterval })
   const { color, h24, level, short } = riskInfo(p, market.data)
@@ -116,10 +136,8 @@ function PositionCard({ canAct, defaultOpen, lead, onAct, p }: { canAct: boolean
           accessibilityHint={open ? 'Collapse position' : 'Show full position'}
           accessibilityRole="button"
           accessibilityState={{ expanded: open }}
-          onPress={() => {
-            Vibration.vibrate(8)
-            setOpen(!open)
-          }}
+          disabled={closing}
+          onPress={toggle}
           style={({ pressed }) => ({ gap: 10, transform: [{ scale: pressed ? 0.985 : 1 }] })}
         >
           <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' }}>
@@ -128,8 +146,8 @@ function PositionCard({ canAct, defaultOpen, lead, onAct, p }: { canAct: boolean
               <Badge color={C.accent}>{`${p.side.toUpperCase()} ${p.leverage.toFixed(1)}x`}</Badge>
             </View>
             <View style={{ alignItems: 'center', flexDirection: 'row', gap: 8 }}>
-              {level !== 'none' ? <Badge color={color} pulse={level === 'high'}>{RISK[level].label}</Badge> : null}
-              <Chevron open={open} />
+              {level !== 'none' ? <Badge color={color}>{RISK[level].label}</Badge> : null}
+              <Chevron open={open && !closing} />
             </View>
           </View>
           <View style={{ alignItems: 'baseline', flexDirection: 'row', gap: 10 }}>
@@ -142,7 +160,7 @@ function PositionCard({ canAct, defaultOpen, lead, onAct, p }: { canAct: boolean
         </Pressable>
 
         {open ? (
-          <Animated.View entering={FadeInDown.duration(260)} exiting={FadeOut.duration(120)} style={{ gap: 12 }}>
+          <Animated.View entering={FadeIn.duration(260)} style={[{ gap: 12 }, fadeSt]}>
             <Text style={{ color: C.text, fontSize: 14, lineHeight: 20 }}>{short || (market.error ? 'Risk data unavailable.' : 'Loading 30-day moves...')}</Text>
             <PriceTrack color={color} levels={levels} p={p} worst24={h24} />
             <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -176,7 +194,7 @@ function PositionCard({ canAct, defaultOpen, lead, onAct, p }: { canAct: boolean
                 Close or reduce
               </Btn>
             ) : (
-              <View style={{ alignItems: 'center', borderColor: C.border, borderRadius: 14, borderWidth: 1, flexDirection: 'row', gap: 8, height: 48, justifyContent: 'center' }}>
+              <View style={{ alignItems: 'center', flexDirection: 'row', gap: 8, height: 32, justifyContent: 'center', marginTop: -8 }}>
                 <Ionicons color={C.muted} name="lock-closed-outline" size={16} />
                 <Text style={T.small}>View only. Connect this wallet to close or reduce.</Text>
               </View>
