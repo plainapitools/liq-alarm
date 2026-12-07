@@ -2,7 +2,7 @@
 
 A phone alarm for Jupiter Perps traders on Solana. It watches your open positions and alerts your phone before you get liquidated. Built for the Superteam x CoinGecko Long Tail hackathon, Seeker Mobile track.
 
-Download: [latest APK on GitHub Releases](https://github.com/plainapitools/liq-alarm/releases/latest) (`liq-alarm-v1.0.2.apk`).
+Download: [latest APK on GitHub Releases](https://github.com/plainapitools/liq-alarm/releases/latest) (`liq-alarm-v1.10.0.apk`).
 
 | Positions and odds | Alarm fires in the background | Arm alarm (any wallet) | Wallet sign screen |
 | --- | --- | --- | --- |
@@ -52,7 +52,7 @@ All code in this repo and in the backend repo is new and was written starting De
 
 ## Install the APK
 
-1. On your Android phone open the [latest release](https://github.com/plainapitools/liq-alarm/releases/latest) and download `liq-alarm-v1.0.2.apk`.
+1. On your Android phone open the [latest release](https://github.com/plainapitools/liq-alarm/releases/latest) and download `liq-alarm-v1.10.0.apk`.
 2. Allow "Install unknown apps" for your browser when Android asks.
 3. Open Liq Alarm. Tap a trader chip to see real positions, or connect your wallet.
 4. On the Alarm tab tap Arm alarm, then Turn alarm on. "Test alarm now" always sends one real notification: an alert if a position is under your threshold, otherwise a test line with your nearest position and its real distance.
