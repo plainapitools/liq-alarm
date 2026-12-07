@@ -19,6 +19,8 @@ import { useOwner } from './use-owner'
 
 export { DEMO }
 
+const HERO_H = 200 // one height for every Home hero state, so nothing jumps
+
 /** Live traders to try, described from their real positions. Tapping one opens Positions. */
 export function TraderChips() {
   const router = useRouter()
@@ -37,11 +39,11 @@ export function TraderChips() {
 }
 
 function TraderRow({ active, address, name, onPress }: { active: boolean; address: string; name: string; onPress: () => void }) {
-  const { positions: ps, q } = usePositions(address)
+  const { loading, positions: ps } = usePositions(address)
   const total = ps.reduce((n, p) => n + p.sizeUsd, 0)
   const markets = [...new Set(ps.map((p) => p.market))]
   const sides = [...new Set(ps.map((p) => p.side))].join('/')
-  const desc = q.isLoading ? 'Loading live positions...' : ps.length ? `${ps.map((p) => p.market).join('+')} ${sides}s, ${usd(total)}` : 'No open positions right now'
+  const desc = loading ? 'Loading live positions...' : ps.length ? `${ps.map((p) => p.market).join('+')} ${sides}s, ${usd(total)}` : 'No open positions right now'
   const closest = ps.length ? Math.min(...ps.map((p) => p.distancePct)) : null
   return (
     <Pressable
@@ -172,19 +174,19 @@ export function LiveProof() {
   const address = owner ?? DEMO[0][1]
   const { account } = useMobileWallet()
   const name = DEMO.find((d) => d[1] === address)?.[0] ?? (account?.address === address ? 'Your wallet' : ellipsify(address))
-  const { offline, positions, q, serverDown } = usePositions(address)
+  const { loading, offline, positions, q, ready, serverDown } = usePositions(address)
   const p = positions[0] ?? null
   const m = useQuery({ enabled: !!p, queryFn: () => getMarket(p!.market), queryKey: ['market', p?.market], refetchInterval: 60_000 })
   if (!p)
-    return q.isLoading && !offline ? (
-      <View style={{ backgroundColor: C.card, borderRadius: 20, height: 190, padding: 16 }}><Skeleton h={22} w="40%" /><View style={{ height: 12 }} /><Skeleton h={52} w="50%" /><View style={{ height: 16 }} /><Skeleton h={36} /></View>
-    ) : q.data ? (
-      <View style={{ alignItems: 'center', backgroundColor: C.card, borderRadius: 20, flexDirection: 'row', gap: 10, minHeight: 72, padding: 16 }}>
+    return loading && !offline ? (
+      <View style={{ backgroundColor: C.card, borderRadius: 20, minHeight: HERO_H, padding: 16 }}><Skeleton h={22} w="40%" /><View style={{ height: 12 }} /><Skeleton h={52} w="50%" /><View style={{ height: 16 }} /><Skeleton h={36} /></View>
+    ) : ready ? (
+      <View style={{ alignItems: 'center', backgroundColor: C.card, borderRadius: 20, flexDirection: 'row', gap: 10, minHeight: HERO_H, padding: 16 }}>
         <Ionicons color={C.muted} name="analytics-outline" size={22} />
         <Text style={{ color: C.text, flex: 1, fontSize: 14, lineHeight: 20 }}>{`${name} has no open positions right now.`}</Text>
       </View>
     ) : (
-      <View style={{ alignItems: 'center', backgroundColor: C.card, borderRadius: 20, flexDirection: 'row', gap: 10, minHeight: 72, padding: 16 }}>
+      <View style={{ alignItems: 'center', backgroundColor: C.card, borderRadius: 20, flexDirection: 'row', gap: 10, minHeight: HERO_H, padding: 16 }}>
         <Ionicons color={C.amber} name="cloud-offline-outline" size={22} />
         <Text style={{ color: C.text, flex: 1, fontSize: 14, lineHeight: 20 }}>Offline. The live example needs a connection.</Text>
       </View>
@@ -201,7 +203,7 @@ export function LiveProof() {
         $selected.set(address === account?.address ? null : address)
         router.navigate('/positions')
       }}
-      style={({ pressed }) => ({ backgroundColor: C.card, borderRadius: 20, gap: 10, overflow: 'hidden', padding: 16, transform: [{ scale: pressed ? 0.985 : 1 }] })}
+      style={({ pressed }) => ({ backgroundColor: C.card, borderRadius: 20, gap: 10, minHeight: HERO_H, overflow: 'hidden', padding: 16, transform: [{ scale: pressed ? 0.985 : 1 }] })}
     >
       <HeroTint color={color} />
       <View style={{ alignItems: 'center', flexDirection: 'row', gap: 8, justifyContent: 'space-between' }}>

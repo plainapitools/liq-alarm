@@ -36,6 +36,7 @@ export function LiqAlarmSettings() {
   const [hist, setHist] = useState(readCheckLog)
   const [nudge, setNudge] = useState(0)
   const [snz, setSnz] = useState(snoozeUntil)
+  const [checking, setChecking] = useState(false)
   useFocusEffect(
     useCallback(() => {
       setSnz(snoozeUntil())
@@ -96,10 +97,11 @@ export function LiqAlarmSettings() {
       if (st === 'granted') {
         say('Alarm is on')
         // first check right away, so "Last check" and Recent checks are real from the start
+        setChecking(true)
         void runCheck().then(() => {
           setLast(kv.getNumber('lastCheck') ?? 0)
           setHist(readCheckLog())
-        }, () => {})
+        }, () => {}).finally(() => setChecking(false))
       }
       return st === 'granted'
     } catch (e) {
@@ -173,7 +175,7 @@ export function LiqAlarmSettings() {
   const lead = positions[0] ?? null
   const pa = lead ? (lead.side === 'long' ? lead.liqPrice / (1 - s.thresholdPct / 100) : lead.liqPrice / (1 + s.thresholdPct / 100)) : 0
   const snoozed = snz > Date.now()
-  const lastText = last ? `Last check ${Math.max(1, Math.round((Date.now() - last) / 60000))} min ago` : 'No check yet'
+  const lastText = checking ? 'Checking now...' : last ? `Last check ${Math.max(1, Math.round((Date.now() - last) / 60000))} min ago` : 'No check yet'
 
   return (
     <Screen resetKey={owner} title="Alarm" toast={toast}>
@@ -188,7 +190,7 @@ export function LiqAlarmSettings() {
           </View>
           <Toggle disabled={!owner} nudge={nudge} on={on} onPress={() => void toggle()} />
         </Pressable>
-        {on ? <Text style={T.small}>{offline ? `${lastText}. Offline: checks resume when you reconnect.` : lastText}</Text> : null}
+        {on ? <Text style={T.small}>{offline && !checking ? `${lastText}. Offline: checks resume when you reconnect.` : lastText}</Text> : null}
         {on && snoozed ? (
           <View style={{ alignItems: 'center', backgroundColor: C.cardHi, borderRadius: 14, flexDirection: 'row', gap: 10, minHeight: 48, paddingLeft: 12, paddingRight: 4 }}>
             <Ionicons color={C.amber} name="moon-outline" size={20} />
@@ -227,7 +229,7 @@ export function LiqAlarmSettings() {
       ) : null}
 
       <Card style={{ gap: 12 }}>
-        <Text style={T.h2}>Alert me when closer than</Text>
+        <Text style={T.h2}>{`Alert me within ${s.thresholdPct}% of liquidation`}</Text>
         {lead ? (
           <>
             <AlertTrack p={lead} pct={s.thresholdPct} />
@@ -239,10 +241,9 @@ export function LiqAlarmSettings() {
           </>
         ) : null}
         <Segmented onChange={(v) => $settings.set({ ...s, thresholdPct: v })} options={[5, 10, 15, 20]} value={s.thresholdPct} />
-        <Text style={T.small}>to your liquidation price</Text>
         <View style={{ gap: 8, marginTop: 8 }}>
-          <Text style={{ color: C.text, fontSize: 15, fontWeight: '700' }}>Crowd alert</Text>
-          <Text style={T.small}>when a big pile of other traders' liquidations is closer than</Text>
+          <Text style={{ color: C.text, fontSize: 15, fontWeight: '700' }}>{`Crowd alert within ${s.crowdPct}%`}</Text>
+          <Text style={T.small}>When a big pile of other traders' liquidations is this close to your price.</Text>
           <Segmented onChange={(v) => $settings.set({ ...s, crowdPct: v })} options={[1, 3, 5, 10]} value={s.crowdPct} />
         </View>
       </Card>

@@ -44,14 +44,20 @@ export function SettingsFeatureEntry() {
 
   return (
     <Screen title="Settings" toast={toast}>
-      <Label>Wallet</Label>
       <Card style={{ gap: 14, padding: 16 }}>
-        <ListRow
-          icon="wallet-outline"
-          iconColor={account ? C.green : C.muted}
-          sub={account ? ellipsify(account.address) : 'Connect to watch your own positions'}
-          title={account ? (account.label ?? 'Wallet') : 'Not connected'}
-        />
+        <View style={{ alignItems: 'center', flexDirection: 'row', gap: 14 }}>
+          <View style={{ alignItems: 'center', backgroundColor: (account ? C.green : C.muted) + '24', borderRadius: 18, height: 56, justifyContent: 'center', width: 56 }}>
+            <Ionicons color={account ? C.green : C.muted} name="wallet" size={28} />
+          </View>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={{ color: C.text, fontSize: 20, fontWeight: '800' }}>{account ? (account.label ?? 'Wallet') : 'No wallet yet'}</Text>
+            <Text style={T.small}>{account ? ellipsify(account.address) : 'Connect to watch your own positions'}</Text>
+          </View>
+        </View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          <Badge color={account ? C.green : C.muted} icon={account ? 'checkmark-circle' : 'ellipse-outline'}>{account ? 'CONNECTED' : 'NOT CONNECTED'}</Badge>
+          {perm ? <Badge color={perm === 'granted' ? C.green : C.amber} icon={perm === 'granted' ? 'notifications' : 'notifications-off-outline'}>{perm === 'granted' ? 'ALERTS ALLOWED' : perm === 'ask' ? 'ALERTS NOT ASKED' : 'ALERTS BLOCKED'}</Badge> : null}
+        </View>
         {account ? (
           <Btn compact kind="secondary" onPress={() => void disconnect()}>
             Disconnect wallet
@@ -63,28 +69,22 @@ export function SettingsFeatureEntry() {
         )}
       </Card>
 
-      <Label>Alerts</Label>
-      <Card style={{ gap: 4, padding: 8 }}>
-        <ListRow
-          icon={perm === 'granted' ? 'notifications' : 'notifications-off-outline'}
-          iconColor={perm === 'granted' ? C.green : C.amber}
-          right={perm ? <Badge color={perm === 'granted' ? C.green : C.amber}>{perm === 'granted' ? 'ALLOWED' : perm === 'ask' ? 'NOT ASKED' : 'BLOCKED'}</Badge> : undefined}
-          sub={perm === 'granted' ? 'Alerts can reach your lock screen' : 'Switch the alarm on and Android will ask'}
-          title="Notifications"
-        />
-        <ListRow icon="options-outline" onPress={() => router.navigate('/alarm')} sub="Choose when Liq Alarm warns you" title="Alert thresholds" />
-        <ListRow icon="settings-outline" onPress={() => void Linking.openSettings()} title="System notification settings" />
-      </Card>
+      <View style={{ gap: 10, marginTop: 8 }}>
+        <Label>Alerts</Label>
+        <Card style={{ gap: 4, padding: 8 }}>
+          <ListRow icon="options-outline" onPress={() => router.navigate('/alarm')} sub="Pick when Liq Alarm warns you" title="Alarm settings" />
+          <ListRow icon="settings-outline" onPress={() => void Linking.openSettings()} sub={perm === 'granted' ? 'Sound and lock screen' : 'Allow notifications for Liq Alarm'} title="System notifications" />
+        </Card>
+      </View>
 
-      <Label>About</Label>
-      <Card style={{ gap: 4, padding: 8 }}>
-        <ListRow icon="pricetag-outline" onPress={() => setTaps(taps + 1)} right={<Text style={{ ...NUM, color: C.muted, fontSize: 14 }}>{packageJson.version}</Text>} title="Version" />
-        <ListRow icon="logo-github" onPress={() => void Linking.openURL('https://github.com/plainapitools/liq-alarm')} title="Source code" />
-      </Card>
-      <Label>Privacy</Label>
-      <Card style={{ gap: 4, padding: 8 }}>
-        <ListRow icon="lock-closed-outline" sub="Watched addresses and alarm settings stay on this phone. No account, no tracking. Prices by CoinGecko." title="Stays on your phone" />
-      </Card>
+      <View style={{ gap: 10, marginTop: 8 }}>
+        <Label>About</Label>
+        <Card style={{ gap: 4, padding: 8 }}>
+          <ListRow icon="pricetag-outline" onPress={() => setTaps(taps + 1)} right={<Text style={{ ...NUM, color: C.muted, fontSize: 14 }}>{packageJson.version}</Text>} title="Version" />
+          <ListRow icon="logo-github" onPress={() => void Linking.openURL('https://github.com/plainapitools/liq-alarm')} title="Source code" />
+          <ListRow icon="lock-closed-outline" sub="Watched addresses and alarm settings stay on this phone. No account, no tracking. Prices by CoinGecko." title="Stays on your phone" />
+        </Card>
+      </View>
 
       {__DEV__ || taps >= 7 ? (
       <Card style={{ gap: 0, paddingVertical: 14 }}>

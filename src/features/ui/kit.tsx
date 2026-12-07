@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons'
 import { useFocusEffect } from 'expo-router'
 import { useCallback, useEffect, useRef, useState, type ComponentProps, type PropsWithChildren, type ReactNode } from 'react'
-import { ActivityIndicator, Keyboard, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, Text, View, type ScrollViewInstance, type StyleProp, type TextStyle, type ViewStyle } from 'react-native'
+import { ActivityIndicator, Keyboard, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, Text, Vibration, View, type ScrollViewInstance, type StyleProp, type TextStyle, type ViewStyle } from 'react-native'
 import Animated, { Easing, FadeIn, FadeInDown, FadeOut, LinearTransition, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useOnline, useRetry } from '@/features/liq/live'
@@ -50,6 +50,15 @@ export function Screen({ children, footer, keyboardEnd, onRefresh, resetKey, sub
     const s = Keyboard.addListener('keyboardDidShow', () => setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 60))
     return () => s.remove()
   }, [keyboardEnd])
+  // The offline banner grows in and out (height + fade), so the page slides instead of jumping. The -12 margin cancels the header gap while it is hidden.
+  const bn = useSharedValue(online ? 0 : 1)
+  useEffect(() => {
+    bn.value = withTiming(online ? 0 : 1, { duration: 260, easing: Easing.out(Easing.cubic) })
+  }, [online, bn])
+  // The top fade only shows once content has scrolled under the header, so nothing is dimmed at rest.
+  const sy = useSharedValue(0)
+  const scrimSt = useAnimatedStyle(() => ({ opacity: Math.max(0, Math.min(1, sy.value / 16)) }))
+  const bannerSt = useAnimatedStyle(() => ({ height: 44 * bn.value, marginTop: -12 * (1 - bn.value), opacity: bn.value }))
   const [refreshing, setRefreshing] = useState(false)
   const [kb, setKb] = useState(false)
   useEffect(() => {
@@ -62,30 +71,33 @@ export function Screen({ children, footer, keyboardEnd, onRefresh, resetKey, sub
       <View style={{ backgroundColor: C.bg, gap: 12, paddingBottom: 8, paddingHorizontal: 20, paddingTop: insets.top + 12, zIndex: 2 }}>
         <Header title={title} />
         {sub}
-        {online ? null : (
-          <Animated.View entering={FadeInDown.duration(180)} exiting={FadeOut.duration(150)} style={{ alignItems: 'center', backgroundColor: '#2A2210', borderRadius: 14, flexDirection: 'row', gap: 10, minHeight: 44, paddingLeft: 12, paddingRight: 4 }}>
+        <Animated.View pointerEvents={online ? 'none' : 'auto'} style={[{ overflow: 'hidden' }, bannerSt]}>
+          <View style={{ alignItems: 'center', backgroundColor: '#2A2210', borderRadius: 14, flexDirection: 'row', gap: 10, height: 44, paddingLeft: 12, paddingRight: 4 }}>
             <Ionicons color={C.amber} name="cloud-offline-outline" size={20} />
             <Text style={{ color: C.text, flex: 1, fontSize: 14, fontWeight: '600' }}>Offline. Showing last saved data.</Text>
             <Btn compact kind="ghost" onPress={retry} style={{ minHeight: 44, paddingHorizontal: 14 }}>
               Retry
             </Btn>
-          </Animated.View>
-        )}
-        <View pointerEvents="none" style={{ bottom: -28, height: 28, left: 0, position: 'absolute', right: 0 }}><Svg height="100%" preserveAspectRatio="none" viewBox="0 0 100 28" width="100%">
+          </View>
+        </Animated.View>
+        <Animated.View pointerEvents="none" style={[{ bottom: -40, height: 40, left: 0, position: 'absolute', right: 0 }, scrimSt]}><Svg height="100%" preserveAspectRatio="none" viewBox="0 0 100 40" width="100%">
           <Defs>
             <LinearGradient id="scrim" x1="0" x2="0" y1="0" y2="1">
               <Stop offset="0" stopColor={C.bg} stopOpacity={1} />
-              <Stop offset="0.4" stopColor={C.bg} stopOpacity={0.7} />
+              <Stop offset="0.25" stopColor={C.bg} stopOpacity={0.88} />
+              <Stop offset="0.55" stopColor={C.bg} stopOpacity={0.45} />
+              <Stop offset="0.8" stopColor={C.bg} stopOpacity={0.14} />
               <Stop offset="1" stopColor={C.bg} stopOpacity={0} />
             </LinearGradient>
           </Defs>
-          <Rect fill="url(#scrim)" height={28} width={100} />
-        </Svg></View>
+          <Rect fill="url(#scrim)" height={40} width={100} />
+        </Svg></Animated.View>
       </View>
       <ScrollView
         ref={scroll}
         contentContainerStyle={{ flexGrow: 1, gap: 16, paddingBottom: 24, paddingHorizontal: 20, paddingTop: 8 }}
         keyboardShouldPersistTaps="handled"
+        onScroll={(e) => { sy.value = e.nativeEvent.contentOffset.y }}
         refreshControl={
           onRefresh ? (
             <RefreshControl
@@ -102,6 +114,7 @@ export function Screen({ children, footer, keyboardEnd, onRefresh, resetKey, sub
             />
           ) : undefined
         }
+        scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}
         style={{ flex: 1 }}
       >
@@ -128,8 +141,8 @@ export function Screen({ children, footer, keyboardEnd, onRefresh, resetKey, sub
         </Svg>
       </View>
       {toast ? (
-        <Animated.View entering={FadeInDown.duration(200)} exiting={FadeOut.duration(200)} pointerEvents="none" style={{ bottom: 14, left: 0, paddingHorizontal: 20, position: 'absolute', right: 0 }}>
-          <View style={{ alignItems: 'center', backgroundColor: '#1E2A3D', borderRadius: 16, elevation: 6, flexDirection: 'row', gap: 10, minHeight: 52, paddingHorizontal: 16, paddingVertical: 12 }}>
+        <Animated.View entering={FadeInDown.duration(200)} exiting={FadeOut.duration(200)} pointerEvents="none" style={{ bottom: 20, left: 0, paddingHorizontal: 20, position: 'absolute', right: 0 }}>
+          <View style={{ alignItems: 'center', backgroundColor: '#22304A', borderColor: '#34466A', borderRadius: 16, borderWidth: 1, elevation: 12, shadowColor: '#000', flexDirection: 'row', gap: 10, minHeight: 52, paddingHorizontal: 16, paddingVertical: 12 }}>
             <Ionicons color={toast.ok ? C.green : C.amber} name={toast.ok ? 'checkmark-circle' : 'alert-circle'} size={22} />
             <Text style={{ color: C.text, flex: 1, fontSize: 15, fontWeight: '600' }}>{toast.text}</Text>
           </View>
@@ -316,7 +329,7 @@ export function Segmented({ compact, onChange, options, value }: { compact?: boo
       {options.map((o) => {
         const on = o === value
         return (
-          <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} key={o} onPress={() => onChange(o)} style={{ alignItems: 'center', flex: 1, justifyContent: 'center', minHeight: compact ? 36 : 44 }}>
+          <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} key={o} onPress={() => { if (o !== value) Vibration.vibrate(8); onChange(o) }} style={{ alignItems: 'center', flex: 1, justifyContent: 'center', minHeight: compact ? 36 : 44 }}>
             <Text style={{ color: on ? C.text : C.muted, fontSize: compact ? 14 : 15, fontWeight: '700' }}>{`${o}%`}</Text>
           </Pressable>
         )
@@ -364,7 +377,7 @@ export function Collapsible({ children, flat, title }: PropsWithChildren<{ flat?
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
         onPress={() => setOpen(!open)}
-        style={{ alignItems: 'center', borderColor: C.border, flexDirection: 'row', justifyContent: 'space-between', minHeight: 44, paddingTop: flat ? 0 : 2 }}
+        style={({ pressed }) => ({ alignItems: 'center', backgroundColor: pressed ? C.cardHi : 'transparent', borderRadius: 12, flexDirection: 'row', justifyContent: 'space-between', marginHorizontal: -8, minHeight: 44, paddingHorizontal: 8, paddingTop: flat ? 0 : 2 })}
       >
         <Text style={{ color: C.text, fontSize: 15, fontWeight: '700' }}>{title}</Text>
         <Chevron open={open} />
@@ -380,7 +393,7 @@ export function Collapsible({ children, flat, title }: PropsWithChildren<{ flat?
 
 export function Stat({ color, compact, count, label, value }: { color?: string; compact?: boolean; count?: number; label: string; value: string }) {
   return (
-    <View style={{ backgroundColor: C.cardHi, borderRadius: 14, flexBasis: compact ? 0 : '47%', flexGrow: 1, gap: 2, padding: compact ? 10 : 12 }}>
+    <View style={{ backgroundColor: C.cardHi, borderRadius: 14, flexBasis: compact ? 0 : '47%', flexGrow: 1, gap: 2, minWidth: 0, padding: compact ? 10 : 12 }}>
       <Text style={T.label}>{label}</Text>
       {count != null ? (
         <CountUp style={{ color: color ?? C.text, fontSize: compact ? 16 : 18, fontWeight: '700' }} to={count} />
@@ -514,20 +527,36 @@ export function UpdatedAgo({ at, stale }: { at: number; busy?: boolean; stale?: 
   )
 }
 
-/** Soft risk-coloured glow at the top of the hero card. */
+/** Soft risk-coloured glow at the top of the hero card. A colour change cross-fades instead of snapping. */
 export function HeroTint({ color }: { color: string }) {
+  const [from, setFrom] = useState(color)
+  const prev = useRef(color)
+  const t = useSharedValue(1)
+  useEffect(() => {
+    if (prev.current === color) return
+    setFrom(prev.current)
+    prev.current = color
+    t.value = 0
+    t.value = withTiming(1, { duration: 400 })
+  }, [color, t])
+  const inSt = useAnimatedStyle(() => ({ opacity: t.value }))
+  const outSt = useAnimatedStyle(() => ({ opacity: 1 - t.value }))
+  const layer = (c: string) => (
+    <Svg height="100%" preserveAspectRatio="none" viewBox="0 0 100 100" width="100%">
+      <Defs>
+        <LinearGradient id={`tint${c.slice(1)}`} x1="0" x2="0" y1="0" y2="1">
+          <Stop offset="0" stopColor={c} stopOpacity={0.24} />
+          <Stop offset="0.6" stopColor={c} stopOpacity={0} />
+        </LinearGradient>
+      </Defs>
+      <Rect fill={`url(#tint${c.slice(1)})`} height="100" width="100" />
+    </Svg>
+  )
+  const fill = { bottom: 0, left: 0, position: 'absolute', right: 0, top: 0 } as const
   return (
-    <View pointerEvents="none" style={{ borderRadius: 20, bottom: 0, left: 0, overflow: 'hidden', position: 'absolute', right: 0, top: 0 }}>
-      <Svg height="100%" preserveAspectRatio="none" viewBox="0 0 100 100" width="100%">
-        <Defs>
-          <LinearGradient id="tint" x1="0" x2="0" y1="0" y2="1">
-            <Stop offset="0" stopColor={color} stopOpacity={0.24} />
-            <Stop offset="0.6" stopColor={color} stopOpacity={0} />
-          </LinearGradient>
-        </Defs>
-        <Rect fill="url(#tint)" height="100" width="100" />
-      </Svg>
+    <View pointerEvents="none" style={{ ...fill, borderRadius: 20, overflow: 'hidden' }}>
+      <Animated.View style={[fill, outSt]}>{layer(from)}</Animated.View>
+      <Animated.View style={[fill, inSt]}>{layer(color)}</Animated.View>
     </View>
   )
 }
-

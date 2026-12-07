@@ -41,8 +41,6 @@ function logCheck(positions: Position[], alerts: number, test: boolean, held = 0
 function rich(p: Position | undefined, fullTitle: string, body: string, n: number) {
   const owner = $alarmOwner.get()
   const name = DEMO.find((d) => d[1] === owner)?.[0] ?? (owner ? `${owner.slice(0, 4)}...${owner.slice(-4)}` : 'Jupiter Perps')
-  const test = fullTitle.startsWith('Test: ')
-  const title = fullTitle.replace(/^Test: /, '')
   return {
     body: p ? `${body}
 ${p.side === 'long' ? 'Long' : 'Short'} ${p.leverage.toFixed(1)}x · ${usd(p.sizeUsd)}${n > 1 ? ` · ${n} positions watched` : ''}` : body,
@@ -52,8 +50,8 @@ ${p.side === 'long' ? 'Long' : 'Short'} ${p.leverage.toFixed(1)}x · ${usd(p.siz
     interruptionLevel: 'timeSensitive' as const,
     priority: Notifications.AndroidNotificationPriority.MAX,
     sound: 'default' as const,
-    subtitle: `${test ? 'Test alert' : 'Alert'} · ${name}`,
-    title,
+    subtitle: name,
+    title: fullTitle,
   }
 }
 
@@ -68,7 +66,7 @@ export async function runCheck(force = false): Promise<string[]> {
   for (const p of positions) {
     const alerts: [string, string][] = []
     if (p.distancePct < thresholdPct)
-      alerts.push([`${p.market} ${p.side} ${pct(p.distancePct)} from liq`, `Now ${px(p.markPrice)} · liq ${px(p.liqPrice)}`])
+      alerts.push([`${p.market} ${p.side}: ${pct(p.distancePct)} to liq`, `Now ${px(p.markPrice)} · liq ${px(p.liqPrice)}`])
     const crowd = await getCrowd(p.market).catch(() => null)
     // "Big" is relative: one of the 3 biggest clusters on this side for the market.
     const top = crowd ? topCrowd(p, crowd) : []
@@ -89,7 +87,7 @@ export async function runCheck(force = false): Promise<string[]> {
   if (!sent.length) {
     if (!force) return logCheck(positions, 0, false, held), [`${positions.length} position(s) checked, nothing to warn about.`]
     const n = positions.reduce((a, b) => (b.distancePct < a.distancePct ? b : a), positions[0])
-    const title = n ? `Test: ${n.market} ${n.side} ${pct(n.distancePct)} from liq` : 'Test: notifications work'
+    const title = n ? `Test: ${n.market} ${n.side}: ${pct(n.distancePct)} to liq` : 'Test: notifications work'
     const body = n ? `Now ${px(n.markPrice)} · liq ${px(n.liqPrice)}` : 'No open positions to watch for this wallet.'
     await Notifications.scheduleNotificationAsync({ content: rich(n, title, body, positions.length), trigger: { channelId: CHANNEL } })
     sent.push(`${title}. ${body}`)

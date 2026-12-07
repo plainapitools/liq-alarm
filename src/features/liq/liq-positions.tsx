@@ -26,7 +26,7 @@ export function LiqPositions() {
   const { open } = useLocalSearchParams<{ open?: string }>()
   const [sheet, setSheet] = useState<Position | null>(null)
   const qc = useQueryClient()
-  const { offline, positions, q, serverDown, stale } = usePositions(owner)
+  const { loading, offline, positions, q, ready, serverDown, stale } = usePositions(owner)
   const [pick, setPick] = useState(false)
 
   useEffect(() => {
@@ -48,7 +48,7 @@ export function LiqPositions() {
         <Text style={{ color: C.text, fontSize: 14, fontWeight: '600' }}>{isOwn ? `Your wallet ${ellipsify(owner)}` : (DEMO.find((d) => d[1] === owner)?.[0] ?? ellipsify(owner))}</Text>
         <Ionicons color={C.muted} name="chevron-down" size={16} />
       </Pressable>
-      {q.dataUpdatedAt ? <UpdatedAgo at={q.dataUpdatedAt} stale={stale} /> : null}
+      {ready && q.dataUpdatedAt ? <UpdatedAgo at={q.dataUpdatedAt} stale={stale} /> : null}
     </View>
   ) : null
   const total = positions.reduce((n, p) => n + p.sizeUsd, 0)
@@ -62,7 +62,7 @@ export function LiqPositions() {
           <Btn onPress={() => router.navigate('/')}>Go to Home</Btn>
         </EmptyState>
       ) : null}
-      {q.isLoading && !failing && !offline ? (
+      {loading && !failing && !offline ? (
         <>
           <SummarySkeleton />
           <PositionSkeleton />
@@ -84,7 +84,7 @@ export function LiqPositions() {
           <Stat color={pnlTotal >= 0 ? C.green : C.red} compact label="PnL" value={signedUsd(pnlTotal)} />
         </View>
       ) : null}
-      {owner && q.data && !positions.length ? (
+      {owner && ready && !positions.length ? (
         <EmptyState icon="analytics-outline" text="This address has no Jupiter Perps positions right now. Try a live trader to see how Liq Alarm works." title="No open positions">
           <Btn onPress={() => $selected.set(DEMO[0][1])}>{`Try ${DEMO[0][0]}`}</Btn>
           <Btn kind="secondary" onPress={() => router.navigate('/')}>

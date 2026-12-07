@@ -3,6 +3,7 @@ import type { AppIdentity } from '@wallet-ui/react-native-kit'
 import { MobileWalletProvider } from '@wallet-ui/react-native-kit'
 import { HeroUINativeProvider } from 'heroui-native/provider'
 import { View } from 'react-native'
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import type { PropsWithChildren, ReactNode } from 'react'
 
@@ -19,14 +20,26 @@ const clusterConfig = createClusterProps()
 export function AppProviders({ children }: { children: ReactNode }) {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <HeroUINativeProvider config={{ devInfo: { stylingPrinciples: false } }}>
-        <QueryClientProvider client={queryClient}>
-          <ClusterProvider store={clusterConfig.store}>
-            <AppWalletProviders>{children}</AppWalletProviders>
-          </ClusterProvider>
-        </QueryClientProvider>
-      </HeroUINativeProvider>
+      <SafeAreaProvider>
+        <Hero>
+          <QueryClientProvider client={queryClient}>
+            <ClusterProvider store={clusterConfig.store}>
+              <AppWalletProviders>{children}</AppWalletProviders>
+            </ClusterProvider>
+          </QueryClientProvider>
+        </Hero>
+      </SafeAreaProvider>
     </GestureHandlerRootView>
+  )
+}
+
+/** Toasts sit above the tab bar: its height is 64 + the bottom safe area (see _layout.tsx), plus a 16 gap. */
+function Hero({ children }: PropsWithChildren) {
+  const { bottom } = useSafeAreaInsets()
+  return (
+    <HeroUINativeProvider config={{ devInfo: { stylingPrinciples: false }, toast: { insets: { bottom: 64 + bottom + 16, left: 16, right: 16, top: 12 }, maxToasts: 1 } }}>
+      {children}
+    </HeroUINativeProvider>
   )
 }
 
