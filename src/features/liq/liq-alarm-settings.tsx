@@ -1,12 +1,13 @@
 import Ionicons from '@expo/vector-icons/Ionicons'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { useFocusEffect } from 'expo-router'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useMobileWallet } from '@wallet-ui/react-native-kit'
 import * as Notifications from 'expo-notifications'
 import { Pressable, Text, Vibration, View } from 'react-native'
 import Animated, { FadeInDown, FadeOut, useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated'
-import { getPositions, verifyArm } from './api'
+import { verifyArm } from './api'
+import { usePositions } from './live'
 
 import { useAppCluster } from '@/features/cluster/data-access/cluster-provider'
 import { createSignInSession } from '@/features/wallet/util/create-sign-in-session'
@@ -15,10 +16,10 @@ import { ellipsify } from '@/features/wallet/util/ellipsify'
 
 import { Badge, Btn, C, Card, Label, Screen, Segmented, T, Toggle } from '@/features/ui/kit'
 import { AlertTrack } from '@/features/ui/price-track'
-import { alarmOff, isAlarmOn, readCheckLog, runCheck, setupAlarm } from './alarm'
-import { px } from './risk'
+import { alarmOff, isAlarmOn, readCheckLog, resumeAlerts, runCheck, setupAlarm } from './alarm'
+import { pct, px } from './risk'
 import { useOwner } from './use-owner'
-import { $armed, $settings, kv, useArmed, useSettings } from './store'
+import { $armed, $settings, kv, snoozeUntil, useArmed, useSettings } from './store'
 import { formatError } from '@/features/wallet/util/format-error'
 
 export function LiqAlarmSettings() {
@@ -34,12 +35,18 @@ export function LiqAlarmSettings() {
   const [last, setLast] = useState(0)
   const [hist, setHist] = useState(readCheckLog)
   const [nudge, setNudge] = useState(0)
+  const [snz, setSnz] = useState(snoozeUntil)
   useFocusEffect(
     useCallback(() => {
+      setSnz(snoozeUntil())
       setLast(kv.getNumber('lastCheck') ?? 0)
       setHist(readCheckLog())
     }, []),
   )
+  useEffect(() => {
+    const l = kv.addOnValueChangedListener((k) => k === 'snoozeUntil' && setSnz(snoozeUntil()))
+    return () => l.remove()
+  }, [])
   const lastOn = useRef(0)
   const say = (t: string, ok = true) => {
     setToast({ ok, text: t })
@@ -125,7 +132,6 @@ export function LiqAlarmSettings() {
       if (isOwn && !armed && !(await arm())) return
       if (await needsPermission()) {
         setNudge((k) => k + 1)
-        say('Allow notifications to switch the alarm on', false)
         return setAsk(true)
       }
       await turnOn()
@@ -151,8 +157,8 @@ export function LiqAlarmSettings() {
     }
   }
 
-  const q = useQuery({ enabled: !!owner, queryFn: () => getPositions(owner!), queryKey: ['positions', owner], refetchInterval: 60_000 })
-  const n = q.data?.positions.length ?? 0
+  const { offline, positions, q } = usePositions(owner)
+  const n = positions.length
   const status = on
     ? n
       ? `Watching ${n} position${n === 1 ? '' : 's'}, checks about every 15 min`
@@ -164,8 +170,9 @@ export function LiqAlarmSettings() {
         : isOwn && !armed
           ? 'Switching on asks you to sign once'
           : 'Turn on to get alerts before liquidation'
-  const lead = q.data?.positions.length ? [...q.data.positions].sort((a, b) => a.distancePct - b.distancePct)[0] : null
+  const lead = positions[0] ?? null
   const pa = lead ? (lead.side === 'long' ? lead.liqPrice / (1 - s.thresholdPct / 100) : lead.liqPrice / (1 + s.thresholdPct / 100)) : 0
+  const snoozed = snz > Date.now()
   const lastText = last ? `Last check ${Math.max(1, Math.round((Date.now() - last) / 60000))} min ago` : 'No check yet'
 
   return (
@@ -181,7 +188,16 @@ export function LiqAlarmSettings() {
           </View>
           <Toggle disabled={!owner} nudge={nudge} on={on} onPress={() => void toggle()} />
         </Pressable>
-        {on ? <Text style={T.small}>{lastText}</Text> : null}
+        {on ? <Text style={T.small}>{offline ? `${lastText}. Offline: checks resume when you reconnect.` : lastText}</Text> : null}
+        {on && snoozed ? (
+          <View style={{ alignItems: 'center', backgroundColor: C.cardHi, borderRadius: 14, flexDirection: 'row', gap: 10, minHeight: 48, paddingLeft: 12, paddingRight: 4 }}>
+            <Ionicons color={C.amber} name="moon-outline" size={20} />
+            <Text style={{ color: C.text, flex: 1, fontSize: 14, fontWeight: '600' }}>{`Snoozed until ${new Date(snz).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`}</Text>
+            <Btn compact kind="ghost" onPress={() => { resumeAlerts(); setSnz(0) }} style={{ minHeight: 44, paddingHorizontal: 14 }}>
+              Resume
+            </Btn>
+          </View>
+        ) : null}
         {!isOwn && owner ? <Text style={T.small}>{`Alarm watches ${ellipsify(owner)}. Connect a wallet to also watch your own.`}</Text> : null}
         {log ? <Text style={{ color: C.amber, fontSize: 14 }}>{log}</Text> : null}
       </Card>
@@ -211,27 +227,23 @@ export function LiqAlarmSettings() {
       ) : null}
 
       <Card style={{ gap: 12 }}>
-        <Text style={T.h2}>Alert me at</Text>
+        <Text style={T.h2}>Alert me when closer than</Text>
         {lead ? (
           <>
             <AlertTrack p={lead} pct={s.thresholdPct} />
             <Text style={T.small}>
               {lead.distancePct < s.thresholdPct
-                ? `${lead.market} is already ${lead.distancePct.toFixed(1)}% from liquidation, inside your ${s.thresholdPct}% line. You would be alerted now.`
-                : `You get an alert if ${lead.market} falls to ${px(pa)}. Now it is ${lead.distancePct.toFixed(1)}% from liquidation.`}
+                ? `${lead.market} is already ${pct(lead.distancePct)} from liquidation, inside your ${s.thresholdPct}% line. You would be alerted now.`
+                : `You get an alert if ${lead.market} falls to ${px(pa)}. Now it is ${pct(lead.distancePct)} from liquidation.`}
             </Text>
           </>
         ) : null}
         <Segmented onChange={(v) => $settings.set({ ...s, thresholdPct: v })} options={[5, 10, 15, 20]} value={s.thresholdPct} />
-        <Text style={T.small}>{`% away from your liquidation price`}</Text>
-        <View style={{ alignItems: 'center', flexDirection: 'row', gap: 12, marginTop: 4 }}>
-          <View style={{ flex: 1 }}>
-            <Text style={{ color: C.text, fontSize: 15, fontWeight: '700' }}>Crowd alert</Text>
-            <Text style={T.small}>% from a liquidation pile</Text>
-          </View>
-          <View style={{ width: 176 }}>
-            <Segmented compact onChange={(v) => $settings.set({ ...s, crowdPct: v })} options={[1, 3, 5, 10]} value={s.crowdPct} />
-          </View>
+        <Text style={T.small}>to your liquidation price</Text>
+        <View style={{ gap: 8, marginTop: 8 }}>
+          <Text style={{ color: C.text, fontSize: 15, fontWeight: '700' }}>Crowd alert</Text>
+          <Text style={T.small}>when a big pile of other traders' liquidations is closer than</Text>
+          <Segmented onChange={(v) => $settings.set({ ...s, crowdPct: v })} options={[1, 3, 5, 10]} value={s.crowdPct} />
         </View>
       </Card>
 
@@ -245,13 +257,13 @@ export function LiqAlarmSettings() {
         {hist.length ? (
           hist.map((h) => (
             <View key={h.t} style={{ alignItems: 'center', flexDirection: 'row', gap: 12, minHeight: 36 }}>
-              <Ionicons color={h.alerts ? C.amber : C.green} name={h.alerts ? 'alert-circle' : 'checkmark-circle'} size={20} />
+              <Ionicons color={h.alerts || h.held ? C.amber : C.green} name={h.alerts || h.held ? 'alert-circle' : 'checkmark-circle'} size={20} />
               <View style={{ flex: 1 }}>
                 <Text style={{ color: C.text, fontSize: 14, fontWeight: '600' }}>
                   {h.test ? 'Test' : 'Background check'}
-                  {h.closest != null ? `, closest ${h.closest.toFixed(1)}%` : ', no positions'}
+                  {h.closest != null ? `, closest ${pct(h.closest)}` : ', no positions'}
                 </Text>
-                <Text style={T.small}>{h.test ? 'Notification sent' : h.alerts ? `${h.alerts} alert sent` : 'All clear'}</Text>
+                <Text style={T.small}>{h.test ? 'Notification sent' : h.alerts ? `${h.alerts} alert sent` : h.held ? `${h.held} alert held (snoozed)` : 'All clear'}</Text>
               </View>
               <Text style={T.small}>{ago(h.t)}</Text>
             </View>

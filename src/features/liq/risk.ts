@@ -24,22 +24,37 @@ export function worstMoves(p: Position, m: Market) {
   return { h1: h1 * 100, h24: h24 * 100 }
 }
 
+/** The one rounding for every distance-to-liquidation number on every screen. */
+export const pct = (n: number) => `${n.toFixed(1)}%`
+
 const GREY = '#9CA3AF'
 
-/** Colour, level and sentences from the real worst 1h / 24h moves (30 days) vs the distance. Colour and text come from the same rule. */
+/** Four risk tiers, used for colour and words on every screen. */
+export const TIERS = {
+  critical: { color: '#EF4444', label: 'CRITICAL' },
+  low: { color: '#22C55E', label: 'SAFE' },
+  none: { color: GREY, label: '' },
+  risk: { color: '#F97316', label: 'AT RISK' },
+  watch: { color: '#EAB308', label: 'WATCH' },
+} as const
+export type Tier = keyof typeof TIERS
+
+/** Tier, colour and sentences from the real worst 1h / 24h moves (30 days) vs the distance. Colour and text come from the same rule. */
 export function riskInfo(p: Position, m?: Market | null) {
-  if (!m || m.hourly.length < 24) return { color: GREY, h24: null as number | null, level: 'none' as const, note: '', short: '' }
-  const w = worstMoves(p, m)
   const d = p.distancePct
+  const make = (level: Tier, h24: number | null, note: string, short: string) => ({ color: TIERS[level].color, h24, level, note, short })
+  if (!m || m.hourly.length < 24) return make('none', null, '', '')
+  const w = worstMoves(p, m)
   const verb = p.side === 'long' ? 'fell' : 'rose'
   const word = p.side === 'long' ? 'drop' : 'rise'
-  const lead = `In the last 30 days ${p.market} ${verb} ${w.h24.toFixed(1)}% within 24 hours. Your liquidation is ${d.toFixed(1)}% away`
+  const lead = `In the last 30 days ${p.market} ${verb} ${w.h24.toFixed(1)}% within 24 hours. Your liquidation is ${pct(d)} away`
   const h24 = w.h24
-  if (d < w.h24)
-    return { color: '#EF4444', h24, level: 'high' as const, note: `${lead}, so a move like that would have liquidated you.`, short: `A ${w.h24.toFixed(1)}% 24h ${word} happened this month. It would have liquidated you.` }
-  if (d < 2 * w.h24 || d < 3 * w.h1)
-    return { color: '#F59E0B', h24, level: 'mid' as const, note: `${lead}, so you would have survived, but with less than 2x room (worst 1-hour move ${w.h1.toFixed(1)}%).`, short: `You would have survived the worst 24h ${word}, but with under 2x room.` }
-  return { color: '#22C55E', h24, level: 'low' as const, note: `${lead}, so you would have survived with more than 2x room to spare.`, short: `You would have survived the worst 24h ${word} with over 2x room.` }
+  const gone = `A ${w.h24.toFixed(1)}% 24h ${word} happened this month. It would have liquidated you.`
+  if (d < 5 || d < 0.6 * w.h24) return make('critical', h24, `${lead}, so a move like that would have liquidated you, with room to spare.`, gone)
+  if (d < w.h24) return make('risk', h24, `${lead}, so a move like that would have liquidated you.`, gone)
+  if (d < 30 && (d < 2 * w.h24 || d < 3 * w.h1))
+    return make('watch', h24, `${lead}, so you would have survived, but with less than 2x room (worst 1-hour move ${w.h1.toFixed(1)}%).`, `You would have survived the worst 24h ${word}, but with under 2x room.`)
+  return make('low', h24, `${lead}, so you would have survived with more than 2x room to spare.`, `You would have survived the worst 24h ${word} with over 2x room.`)
 }
 
 export function badHourText(p: Position, m: Market) {

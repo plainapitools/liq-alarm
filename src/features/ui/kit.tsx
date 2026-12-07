@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type ComponentProps, type Pro
 import { ActivityIndicator, Keyboard, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, Text, View, type ScrollViewInstance, type StyleProp, type TextStyle, type ViewStyle } from 'react-native'
 import Animated, { Easing, FadeIn, FadeInDown, FadeOut, LinearTransition, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { useOnline, useRetry } from '@/features/liq/live'
 import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg'
 
 // One dark theme. One accent. Red / amber / green are used for risk only.
@@ -20,12 +21,6 @@ export const C = {
   red: '#EF4444',
   text: '#F2F5F9',
 }
-export const RISK = {
-  high: { color: C.red, label: 'AT RISK' },
-  low: { color: C.green, label: 'SAFE' },
-  mid: { color: C.amber, label: 'WATCH' },
-  none: { color: C.muted, label: '' },
-} as const
 type IconName = ComponentProps<typeof Ionicons>['name']
 
 export const NUM = { fontVariant: ['tabular-nums'] } as const
@@ -43,6 +38,8 @@ export const T = {
  * `keyboardEnd` scrolls to the bottom when the keyboard opens, so a field near the end stays visible. */
 export function Screen({ children, footer, keyboardEnd, onRefresh, resetKey, sub, title, toast }: PropsWithChildren<{ footer?: ReactNode; keyboardEnd?: boolean; onRefresh?: () => Promise<unknown>; resetKey?: string | null; sub?: ReactNode; title?: string; toast?: { ok: boolean; text: string } | null }>) {
   const insets = useSafeAreaInsets()
+  const online = useOnline()
+  const retry = useRetry()
   const scroll = useRef<ScrollViewInstance>(null)
   const top = useCallback(() => scroll.current?.scrollTo({ animated: false, y: 0 }), [])
   // Always start at the top: when the tab gets focus and when the address changes (a shorter page would otherwise show blank).
@@ -65,6 +62,15 @@ export function Screen({ children, footer, keyboardEnd, onRefresh, resetKey, sub
       <View style={{ backgroundColor: C.bg, gap: 12, paddingBottom: 8, paddingHorizontal: 20, paddingTop: insets.top + 12, zIndex: 2 }}>
         <Header title={title} />
         {sub}
+        {online ? null : (
+          <Animated.View entering={FadeInDown.duration(180)} exiting={FadeOut.duration(150)} style={{ alignItems: 'center', backgroundColor: '#2A2210', borderRadius: 14, flexDirection: 'row', gap: 10, minHeight: 44, paddingLeft: 12, paddingRight: 4 }}>
+            <Ionicons color={C.amber} name="cloud-offline-outline" size={20} />
+            <Text style={{ color: C.text, flex: 1, fontSize: 14, fontWeight: '600' }}>Offline. Showing last saved data.</Text>
+            <Btn compact kind="ghost" onPress={retry} style={{ minHeight: 44, paddingHorizontal: 14 }}>
+              Retry
+            </Btn>
+          </Animated.View>
+        )}
         <View pointerEvents="none" style={{ bottom: -28, height: 28, left: 0, position: 'absolute', right: 0 }}><Svg height="100%" preserveAspectRatio="none" viewBox="0 0 100 28" width="100%">
           <Defs>
             <LinearGradient id="scrim" x1="0" x2="0" y1="0" y2="1">
@@ -258,7 +264,7 @@ export function Pill({
 function Pulse({ children }: PropsWithChildren) {
   const o = useSharedValue(1)
   useEffect(() => {
-    o.value = withRepeat(withTiming(0.8, { duration: 900, easing: Easing.inOut(Easing.ease) }), -1, true)
+    o.value = withRepeat(withTiming(0.45, { duration: 800, easing: Easing.inOut(Easing.ease) }), -1, true)
   }, [o])
   const st = useAnimatedStyle(() => ({ opacity: o.value }))
   return <Animated.View style={st}>{children}</Animated.View>

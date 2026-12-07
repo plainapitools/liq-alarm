@@ -3,7 +3,7 @@ import '../global.css'
 import Ionicons from '@expo/vector-icons/Ionicons'
 import { Tabs } from 'expo-router/js-tabs'
 import { snooze } from '@/features/liq/alarm'
-import { $selected } from '@/features/liq/store'
+import { $selected, kv } from '@/features/liq/store'
 import { useMobileWallet } from '@wallet-ui/react-native-kit'
 import * as Notifications from 'expo-notifications'
 import { useRouter } from 'expo-router'
@@ -35,7 +35,12 @@ function AppTabs() {
   // Tapping an alarm opens the confirm sheet for that position.
   useEffect(() => {
     if (last?.actionIdentifier === 'snooze') {
-      snooze()
+      // Each tap counts once: the same stored response comes back on every app start and must not re-snooze.
+      const id = `${last.notification.request.identifier}:${last.notification.date}`
+      if (kv.getString('snoozeHandled') !== id) {
+        kv.set('snoozeHandled', id)
+        snooze()
+      }
       void Notifications.dismissNotificationAsync(last.notification.request.identifier)
       return
     }

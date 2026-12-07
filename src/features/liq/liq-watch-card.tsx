@@ -11,14 +11,13 @@ import { Badge, Btn, C, Card, CountUp, HeroTint, Label, LiveDot, Pill, Skeleton,
 import { MiniTrack } from '@/features/ui/price-track'
 import { TokenIcon } from '@/features/ui/token-icon'
 import { ellipsify } from '@/features/wallet/util/ellipsify'
-import { getMarket, getPositions } from './api'
-import { riskInfo, usd } from './risk'
-import { $selected, $watched, useSelected, useWatched } from './store'
+import { getMarket } from './api'
+import { usePositions } from './live'
+import { pct, riskInfo, TIERS, usd } from './risk'
+import { $selected, $watched, DEMO, useSelected, useWatched } from './store'
+import { useOwner } from './use-owner'
 
-export const DEMO = [
-  ['Whale', 'XLNEqFBK5FwNmxqCNfy1iaJ5GDfNGzKz1NALTpgPnco'],
-  ['Trader', '8Mtzci2dVHHFe7kVkXFCt9NegD84scFwGLjUp1WRZzoH'],
-] as const
+export { DEMO }
 
 /** Live traders to try, described from their real positions. Tapping one opens Positions. */
 export function TraderChips() {
@@ -38,8 +37,7 @@ export function TraderChips() {
 }
 
 function TraderRow({ active, address, name, onPress }: { active: boolean; address: string; name: string; onPress: () => void }) {
-  const q = useQuery({ queryFn: () => getPositions(address), queryKey: ['positions', address], refetchInterval: 60_000 })
-  const ps = q.data?.positions ?? []
+  const { positions: ps, q } = usePositions(address)
   const total = ps.reduce((n, p) => n + p.sizeUsd, 0)
   const markets = [...new Set(ps.map((p) => p.market))]
   const sides = [...new Set(ps.map((p) => p.side))].join('/')
@@ -81,7 +79,7 @@ function TraderRow({ active, address, name, onPress }: { active: boolean; addres
         <Text numberOfLines={1} style={{ color: C.muted, fontSize: 13 }}>{desc}</Text>
       </View>
       <View style={{ alignItems: 'flex-end' }}>
-        {closest != null ? <Text style={{ color: C.text, fontSize: 15, fontWeight: '800' }}>{`${closest.toFixed(0)}%`}</Text> : null}
+        {closest != null ? <Text style={{ color: C.text, fontSize: 15, fontWeight: '800' }}>{pct(closest)}</Text> : null}
         {closest != null ? <Text style={{ color: C.muted, fontSize: 11 }}>from liq</Text> : <Ionicons color={C.muted} name="chevron-forward" size={20} />}
       </View>
     </Pressable>
@@ -167,32 +165,51 @@ export function LiqWatchCard() {
   )
 }
 
-/** Live proof on Home: the closest position of the first demo trader, as a real mini card. */
+/** Live proof on Home: the closest position of the address being watched (else the first demo trader), as a real mini card. */
 export function LiveProof() {
   const router = useRouter()
-  const [name, address] = DEMO[0]
-  const q = useQuery({ queryFn: () => getPositions(address), queryKey: ['positions', address], refetchInterval: 60_000 })
-  const p = q.data?.positions.length ? [...q.data.positions].sort((a, b) => a.distancePct - b.distancePct)[0] : null
+  const { owner } = useOwner()
+  const address = owner ?? DEMO[0][1]
+  const { account } = useMobileWallet()
+  const name = DEMO.find((d) => d[1] === address)?.[0] ?? (account?.address === address ? 'Your wallet' : ellipsify(address))
+  const { offline, positions, q, serverDown } = usePositions(address)
+  const p = positions[0] ?? null
   const m = useQuery({ enabled: !!p, queryFn: () => getMarket(p!.market), queryKey: ['market', p?.market], refetchInterval: 60_000 })
-  if (!p) return q.isLoading ? <View style={{ backgroundColor: C.card, borderRadius: 20, height: 190, padding: 16 }}><Skeleton h={22} w="40%" /><View style={{ height: 12 }} /><Skeleton h={52} w="50%" /><View style={{ height: 16 }} /><Skeleton h={36} /></View> : q.isError ? <View style={{ alignItems: 'center', backgroundColor: C.card, borderRadius: 20, flexDirection: 'row', gap: 10, minHeight: 72, padding: 16 }}><Ionicons color={C.amber} name="cloud-offline-outline" size={22} /><Text style={{ color: C.text, flex: 1, fontSize: 14, lineHeight: 20 }}>Offline. The live example needs a connection.</Text></View> : null
-  const { color: live } = riskInfo(p, m.data)
-  const off = q.isError || q.failureCount > 0
+  if (!p)
+    return q.isLoading && !offline ? (
+      <View style={{ backgroundColor: C.card, borderRadius: 20, height: 190, padding: 16 }}><Skeleton h={22} w="40%" /><View style={{ height: 12 }} /><Skeleton h={52} w="50%" /><View style={{ height: 16 }} /><Skeleton h={36} /></View>
+    ) : q.data ? (
+      <View style={{ alignItems: 'center', backgroundColor: C.card, borderRadius: 20, flexDirection: 'row', gap: 10, minHeight: 72, padding: 16 }}>
+        <Ionicons color={C.muted} name="analytics-outline" size={22} />
+        <Text style={{ color: C.text, flex: 1, fontSize: 14, lineHeight: 20 }}>{`${name} has no open positions right now.`}</Text>
+      </View>
+    ) : (
+      <View style={{ alignItems: 'center', backgroundColor: C.card, borderRadius: 20, flexDirection: 'row', gap: 10, minHeight: 72, padding: 16 }}>
+        <Ionicons color={C.amber} name="cloud-offline-outline" size={22} />
+        <Text style={{ color: C.text, flex: 1, fontSize: 14, lineHeight: 20 }}>Offline. The live example needs a connection.</Text>
+      </View>
+    )
+  const { color: live, level } = riskInfo(p, m.data)
+  const off = offline || serverDown
   const color = off ? C.amber : live
   const ago = Math.max(1, Math.round((Date.now() - q.dataUpdatedAt) / 60000))
   return (
     <Pressable
-      accessibilityLabel={`${off ? 'Offline, last data' : 'Live example'}: ${name}, ${p.market} ${p.distancePct.toFixed(0)} percent to liquidation`}
+      accessibilityLabel={`${off ? 'Offline, last data' : 'Live'}: ${name}, ${p.market} ${pct(p.distancePct)} to liquidation`}
       accessibilityRole="button"
       onPress={() => {
-        $selected.set(address)
+        $selected.set(address === account?.address ? null : address)
         router.navigate('/positions')
       }}
       style={({ pressed }) => ({ backgroundColor: C.card, borderRadius: 20, gap: 10, overflow: 'hidden', padding: 16, transform: [{ scale: pressed ? 0.985 : 1 }] })}
     >
       <HeroTint color={color} />
-      <View style={{ alignItems: 'center', flexDirection: 'row', gap: 8 }}>
-        {off ? <Ionicons color={C.amber} name="cloud-offline-outline" size={16} /> : <LiveDot color={color} />}
-        <Text style={[T.label, off && { color: C.amber }]}>{off ? `Offline · last data ${ago} min ago` : `Live now · ${name}`}</Text>
+      <View style={{ alignItems: 'center', flexDirection: 'row', gap: 8, justifyContent: 'space-between' }}>
+        <View style={{ alignItems: 'center', flexDirection: 'row', gap: 8 }}>
+          {off ? <Ionicons color={C.amber} name="cloud-offline-outline" size={16} /> : <LiveDot color={color} />}
+          <Text style={[T.label, off && { color: C.amber }]}>{off ? `Offline - last data ${ago} min ago` : `Live now - ${name}`}</Text>
+        </View>
+        {!off && level !== 'none' ? <Badge color={color} pulse={level === 'critical'}>{TIERS[level].label}</Badge> : null}
       </View>
       <Text style={{ color: C.text, fontSize: 17, fontWeight: '800' }}>{`${p.market} ${p.side} ${p.leverage.toFixed(1)}x`}</Text>
       <View style={{ alignItems: 'baseline', flexDirection: 'row', gap: 10 }}>

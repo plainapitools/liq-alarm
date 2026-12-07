@@ -3,18 +3,38 @@ import Constants from 'expo-constants'
 import * as Notifications from 'expo-notifications'
 import { useMobileWallet } from '@wallet-ui/react-native-kit'
 import { useCallback, useState } from 'react'
+import { useRouter } from 'expo-router'
 import Ionicons from '@expo/vector-icons/Ionicons'
 import { Linking, Pressable, Switch, Text, View } from 'react-native'
 
 import { $settings, useSettings } from '@/features/liq/store'
 import { Badge, Btn, C, Card, Collapsible, Label, NUM, Screen, T } from '@/features/ui/kit'
 import { ellipsify } from '@/features/wallet/util/ellipsify'
+import { isWalletConnectionCanceled } from '@/features/wallet/ui/wallet-ui-connect-button'
+import { formatError } from '@/features/wallet/util/format-error'
 import packageJson from '../../../package.json'
 
 export function SettingsFeatureEntry() {
   const { account, connect, disconnect } = useMobileWallet()
   const s = useSettings()
   const [taps, setTaps] = useState(0)
+  const router = useRouter()
+  const [connecting, setConnecting] = useState(false)
+  const [toast, setToast] = useState<{ ok: boolean; text: string } | null>(null)
+  const say = (text: string, ok: boolean) => {
+    setToast({ ok, text })
+    setTimeout(() => setToast(null), 3000)
+  }
+  const doConnect = async () => {
+    setConnecting(true)
+    try {
+      await connect()
+    } catch (e) {
+      say(isWalletConnectionCanceled(e) ? 'Connection cancelled. Nothing was shared.' : formatError(e), false)
+    } finally {
+      setConnecting(false)
+    }
+  }
   const [perm, setPerm] = useState<'granted' | 'denied' | 'ask' | null>(null)
   useFocusEffect(
     useCallback(() => {
@@ -23,7 +43,7 @@ export function SettingsFeatureEntry() {
   )
 
   return (
-    <Screen title="Settings">
+    <Screen title="Settings" toast={toast}>
       <Label>Wallet</Label>
       <Card style={{ gap: 14, padding: 16 }}>
         <ListRow
@@ -37,7 +57,7 @@ export function SettingsFeatureEntry() {
             Disconnect wallet
           </Btn>
         ) : (
-          <Btn compact onPress={() => void connect()}>
+          <Btn busy={connecting} compact onPress={() => void doConnect()}>
             Connect wallet
           </Btn>
         )}
@@ -52,6 +72,7 @@ export function SettingsFeatureEntry() {
           sub={perm === 'granted' ? 'Alerts can reach your lock screen' : 'Switch the alarm on and Android will ask'}
           title="Notifications"
         />
+        <ListRow icon="options-outline" onPress={() => router.navigate('/alarm')} sub="Choose when Liq Alarm warns you" title="Alert thresholds" />
         <ListRow icon="settings-outline" onPress={() => void Linking.openSettings()} title="System notification settings" />
       </Card>
 
@@ -60,7 +81,10 @@ export function SettingsFeatureEntry() {
         <ListRow icon="pricetag-outline" onPress={() => setTaps(taps + 1)} right={<Text style={{ ...NUM, color: C.muted, fontSize: 14 }}>{packageJson.version}</Text>} title="Version" />
         <ListRow icon="logo-github" onPress={() => void Linking.openURL('https://github.com/plainapitools/liq-alarm')} title="Source code" />
       </Card>
-      <Text style={[T.small, { paddingHorizontal: 4 }]}>Watched addresses and alarm settings stay on this phone. Prices by CoinGecko.</Text>
+      <Label>Privacy</Label>
+      <Card style={{ gap: 4, padding: 8 }}>
+        <ListRow icon="lock-closed-outline" sub="Watched addresses and alarm settings stay on this phone. No account, no tracking. Prices by CoinGecko." title="Stays on your phone" />
+      </Card>
 
       {__DEV__ || taps >= 7 ? (
       <Card style={{ gap: 0, paddingVertical: 14 }}>

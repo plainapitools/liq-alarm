@@ -32,3 +32,12 @@ export const useArmed = () => useStore($armed)
 export const useWatched = () => useStore($watched)
 export const useSelected = () => useStore($selected)
 export const useSettings = () => useStore($settings)
+
+export const DEMO = [
+  ['Whale', 'XLNEqFBK5FwNmxqCNfy1iaJ5GDfNGzKz1NALTpgPnco'],
+  ['Trader', '8Mtzci2dVHHFe7kVkXFCt9NegD84scFwGLjUp1WRZzoH'],
+] as const
+
+/** Hold back background alerts: persisted until-time, checked before every alert. */
+export const snoozeUntil = () => kv.getNumber('snoozeUntil') ?? 0
+export const isSnoozed = (now = Date.now()) => now < snoozeUntil()

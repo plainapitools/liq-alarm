@@ -3,8 +3,8 @@ import * as Notifications from 'expo-notifications'
 import * as TaskManager from 'expo-task-manager'
 
 import { getCrowd, getPositions, type Position } from './api'
-import { $alarmOwner, $settings, kv } from './store'
-import { crowdBetween, px, topCrowd, usd } from './risk'
+import { $alarmOwner, $settings, DEMO, isSnoozed, kv } from './store'
+import { crowdBetween, pct, px, topCrowd, usd } from './risk'
 
 const TASK = 'liq-alarm-check'
 const REPEAT_MS = 6 * 3600_000 // don't repeat the same alert within 6h (background runs only)
@@ -13,6 +13,7 @@ export const CHANNEL = 'liq2'
 export const SNOOZE_MS = 3600_000
 /** Hold back background alerts for an hour (Snooze button on the notification). */
 export const snooze = () => kv.set('snoozeUntil', Date.now() + SNOOZE_MS)
+export const resumeAlerts = () => kv.set('snoozeUntil', 0)
 Notifications.setNotificationCategoryAsync('liq', [
   { buttonTitle: 'Open', identifier: 'open', options: { opensAppToForeground: true } },
   { buttonTitle: 'Snooze 1h', identifier: 'snooze', options: { opensAppToForeground: false } },
@@ -22,7 +23,7 @@ Notifications.setNotificationHandler({
   handleNotification: async () => ({ shouldPlaySound: true, shouldSetBadge: false, shouldShowBanner: true, shouldShowList: true }),
 })
 
-export type CheckLogItem = { alerts: number; closest: number | null; n: number; t: number; test: boolean }
+export type CheckLogItem = { alerts: number; held?: number; closest: number | null; n: number; t: number; test: boolean }
 export const readCheckLog = (): CheckLogItem[] => {
   try {
     return JSON.parse(kv.getString('checkLog') ?? '[]')
@@ -30,14 +31,16 @@ export const readCheckLog = (): CheckLogItem[] => {
     return []
   }
 }
-function logCheck(positions: Position[], alerts: number, test: boolean) {
+function logCheck(positions: Position[], alerts: number, test: boolean, held = 0) {
   const closest = positions.length ? Math.min(...positions.map((p) => p.distancePct)) : null
-  const item: CheckLogItem = { alerts, closest, n: positions.length, t: Date.now(), test }
+  const item: CheckLogItem = { alerts, closest, held, n: positions.length, t: Date.now(), test }
   kv.set('checkLog', JSON.stringify([item, ...readCheckLog()].slice(0, 6)))
   kv.set('lastCheck', item.t)
 }
 
 function rich(p: Position | undefined, fullTitle: string, body: string, n: number) {
+  const owner = $alarmOwner.get()
+  const name = DEMO.find((d) => d[1] === owner)?.[0] ?? (owner ? `${owner.slice(0, 4)}...${owner.slice(-4)}` : 'Jupiter Perps')
   const test = fullTitle.startsWith('Test: ')
   const title = fullTitle.replace(/^Test: /, '')
   return {
@@ -49,7 +52,7 @@ ${p.side === 'long' ? 'Long' : 'Short'} ${p.leverage.toFixed(1)}x · ${usd(p.siz
     interruptionLevel: 'timeSensitive' as const,
     priority: Notifications.AndroidNotificationPriority.MAX,
     sound: 'default' as const,
-    subtitle: test ? 'Test alert' : 'Jupiter Perps',
+    subtitle: `${test ? 'Test alert' : 'Alert'} · ${name}`,
     title,
   }
 }
@@ -61,10 +64,11 @@ export async function runCheck(force = false): Promise<string[]> {
   const { thresholdPct, crowdPct } = $settings.get()
   const { positions } = await getPositions(owner)
   const sent: string[] = []
+  let held = 0
   for (const p of positions) {
     const alerts: [string, string][] = []
     if (p.distancePct < thresholdPct)
-      alerts.push([`${p.market} ${p.side} ${p.distancePct.toFixed(0)}% from liq`, `Now ${px(p.markPrice)} · liq ${px(p.liqPrice)}`])
+      alerts.push([`${p.market} ${p.side} ${pct(p.distancePct)} from liq`, `Now ${px(p.markPrice)} · liq ${px(p.liqPrice)}`])
     const crowd = await getCrowd(p.market).catch(() => null)
     // "Big" is relative: one of the 3 biggest clusters on this side for the market.
     const top = crowd ? topCrowd(p, crowd) : []
@@ -72,21 +76,25 @@ export async function runCheck(force = false): Promise<string[]> {
     if (near) alerts.push([`${p.market}: ${usd(near.usd)} liq at ${px(near.price)}`, `Crowd ahead of your ${px(p.liqPrice)} liq`])
     for (const [title, body] of alerts) {
       const key = `sent:${p.pubkey}:${title.slice(0, 24)}`
-      if (!force && (Date.now() < (kv.getNumber('snoozeUntil') ?? 0) || Date.now() - (kv.getNumber(key) ?? 0) < REPEAT_MS)) continue
+      if (!force && isSnoozed()) {
+        held++ // snoozed: remembered, but not sent and not marked as sent, so it fires after the snooze ends
+        continue
+      }
+      if (!force && Date.now() - (kv.getNumber(key) ?? 0) < REPEAT_MS) continue
       kv.set(key, Date.now())
       await Notifications.scheduleNotificationAsync({ content: rich(p, force ? `Test: ${title}` : title, body, positions.length), trigger: { channelId: CHANNEL } })
       sent.push(`${title}. ${body}`)
     }
   }
   if (!sent.length) {
-    if (!force) return logCheck(positions, 0, false), [`${positions.length} position(s) checked, nothing to warn about.`]
+    if (!force) return logCheck(positions, 0, false, held), [`${positions.length} position(s) checked, nothing to warn about.`]
     const n = positions.reduce((a, b) => (b.distancePct < a.distancePct ? b : a), positions[0])
-    const title = n ? `Test: ${n.market} ${n.side} ${n.distancePct.toFixed(0)}% from liq` : 'Test: notifications work'
+    const title = n ? `Test: ${n.market} ${n.side} ${pct(n.distancePct)} from liq` : 'Test: notifications work'
     const body = n ? `Now ${px(n.markPrice)} · liq ${px(n.liqPrice)}` : 'No open positions to watch for this wallet.'
     await Notifications.scheduleNotificationAsync({ content: rich(n, title, body, positions.length), trigger: { channelId: CHANNEL } })
     sent.push(`${title}. ${body}`)
   }
-  logCheck(positions, sent.length, force)
+  logCheck(positions, sent.length, force, held)
   return sent
 }
 

@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Badge, Banner, Btn, C, Stat, T } from '@/features/ui/kit'
 import { formatError } from '@/features/wallet/util/format-error'
 import type { Position } from './api'
-import { px, usd } from './risk'
+import { pct, px, usd } from './risk'
 import { decreasePosition } from './sign'
 import { $selected } from './store'
 
@@ -57,7 +57,7 @@ export function LiqActionSheet({
             <View style={{ flexDirection: 'row', gap: 10 }}>
               <Stat compact label="Size" value={usd(p.sizeUsd)} />
               <Stat color={C.red} compact label="Liquidation" value={px(p.liqPrice)} />
-              <Stat compact label="To liq" value={`${p.distancePct.toFixed(1)}%`} />
+              <Stat compact label="To liq" value={pct(p.distancePct)} />
             </View>
           ) : null}
           <Text style={T.small}>Your wallet shows the exact transaction before you approve.</Text>
