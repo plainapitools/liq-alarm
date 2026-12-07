@@ -18,7 +18,7 @@ Download: [latest APK on GitHub Releases](https://github.com/plainapitools/liq-a
 - Alarm: a background check about every 15 minutes, and a local notification when distance to liquidation drops under your threshold or price nears one of the 3 biggest crowd clusters on your side. The alarm tab shows "Alarm on" and lets you turn it off.
 - One tap to close or reduce a position. Jupiter's perps API builds the transaction and your wallet signs it through MWA, on mainnet. Your wallet shows the exact transaction before you approve.
 - "Arm alarm" signs a Sign-In With Solana message with the connected wallet. The backend verifies the ed25519 signature (`POST /api/arm`, stores nothing) and the app shows "signature verified". Works for any wallet, including ones with no positions. No funds move.
-- Risk colour compares your distance to liquidation with the worst real 1-hour and 24-hour moves of the last 30 days: red if closer than the worst 24-hour move, amber if under 2x of it (or 3x the worst 1-hour move), else green.
+- Risk tier compares your distance to liquidation with the worst real 1-hour and 24-hour moves of the last 30 days: CRITICAL (red, pulsing) if under 5% or under 0.6x the worst 24-hour move, AT RISK (orange) if closer than the worst 24-hour move, WATCH (yellow) if under 30% and within 2x of it (or 3x the worst 1-hour move), else SAFE (green).
 - Mainnet only (Jupiter Perps is mainnet only). One app identity for connect, sign-in and transactions, so the close flow reuses the wallet authorization.
 - Shows the connected wallet's `.skr` domain and a "Seeker Genesis Token holder" badge when present.
 
@@ -55,7 +55,7 @@ All code in this repo and in the backend repo is new and was written starting De
 1. On your Android phone open the [latest release](https://github.com/plainapitools/liq-alarm/releases/latest) and download `liq-alarm-v1.10.0.apk`.
 2. Allow "Install unknown apps" for your browser when Android asks.
 3. Open Liq Alarm. Tap a trader chip to see real positions, or connect your wallet.
-4. On the Alarm tab tap Arm alarm, then Turn alarm on. "Test alarm now" always sends one real notification: an alert if a position is under your threshold, otherwise a test line with your nearest position and its real distance.
+4. On the Alarm tab tap Arm alarm, then Turn alarm on. "Send test alert" always sends one real notification: an alert if a position is under your threshold, otherwise a test line with your nearest position and its real distance.
 
 ## Build from source
 
