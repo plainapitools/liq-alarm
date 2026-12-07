@@ -4,6 +4,8 @@ A phone alarm for Jupiter Perps traders on Solana. It watches your open position
 
 Download: [latest APK on GitHub Releases](https://github.com/plainapitools/liq-alarm/releases/latest) (`liq-alarm-v1.10.0.apk`).
 
+Demo video (2:28): https://youtu.be/-5_gnhac9W8
+
 | Positions and odds | Alarm fires in the background | Arm alarm (any wallet) | Wallet sign screen |
 | --- | --- | --- | --- |
 | ![positions](docs/positions.png) | ![background alarm](docs/background-alarm.png) | ![arm alarm](docs/arm-alarm.png) | ![fake wallet sign](docs/fake-wallet-sign.png) |
